@@ -1553,12 +1553,24 @@ function renderGive(){
        '<div class="sub">적어두면 <b>그대로 세특 근거</b>가 됩니다</div>' +
        '<div class="chips" style="margin:10px 0" id="behChips"></div>' +
        '<textarea class="inp" id="behIn" rows="2" placeholder="예: 측정값이 예상과 달라 연결 상태를 다시 확인하고 재측정함"></textarea>' +
-       '<button class="btn g" style="margin-top:12px" onclick="saveObs()">🏅 도장 찍기</button>' +
+       '<div class="sub" style="margin-top:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>한 사람에게 몇 개씩?</b>' +
+         '<span class="chips" id="cntChips" style="gap:5px"></span></div>' +
+       '<button class="btn g" id="giveBtn" style="margin-top:10px" onclick="saveObs()">🏅 도장 찍기</button>' +
        '<div class="sub" style="margin-top:8px;text-align:center">아무것도 안 골라도 «💐 칭찬 도장»으로 찍혀요</div></div>';
 
   $('p-give').innerHTML = h;
-  renderClassChips(); renderStuGrid(); renderPlanChips(); renderCatChips(); renderBehChips(); updateSelCnt();
+  renderClassChips(); renderStuGrid(); renderPlanChips(); renderCatChips(); renderBehChips(); updateSelCnt(); renderCntChips();
 }
+/* 2026-11-15 도장 여러 개 한 번에 — 고른 학생마다 N줄(observations)을 넣는다. 찍고 나면 1개로 돌아간다(실수로 계속 여러 개 찍히지 않게) */
+function renderCntChips(){
+  var el = $('cntChips'); if(!el) return;
+  var n = S.stampN || 1, h = '', arr = [1, 2, 3, 5], i;
+  for(i=0;i<arr.length;i++) h += '<button class="chip sm' + (n===arr[i]?' on':'') + '"' + (n===arr[i]?' style="background:var(--ac);border-color:var(--ac);color:#fff"':'') +
+    ' onclick="pickCnt(' + arr[i] + ')">' + arr[i] + '개</button>';
+  el.innerHTML = h;
+  var b = $('giveBtn'); if(b) b.textContent = n > 1 ? '🏅 도장 ' + n + '개씩 찍기' : '🏅 도장 찍기';
+}
+function pickCnt(n){ S.stampN = n; renderCntChips(); }
 
 /* ── 반 ────────────────────────────────────────────────────────────────── */
 async function loadClasses(){
@@ -4342,20 +4354,24 @@ async function saveObs(){
   var beh = (($('behIn') && $('behIn').value) || '').trim().replace(/[\s\u2014-]+$/,'');
   if(beh.length < 2) beh = say ? (say + ' 수업에서 칭찬받음') : '수업에서 칭찬받음';
 
-  if(ids.length > 5 && !confirm(ids.length + '명에게 도장을 찍을까요?')) return;
+  var per = Math.max(1, Math.min(10, S.stampN || 1));
+  if(per > 1 && !confirm(ids.length + '명에게 도장을 ' + per + '개씩(모두 ' + (ids.length * per) + '개) 찍을까요?')) return;
+  if(per === 1 && ids.length > 5 && !confirm(ids.length + '명에게 도장을 찍을까요?')) return;
 
   showLoad();
   try{
     var rows = [], i, byId = {}, s;
     for(i=0;i<S.students.length;i++) byId[S.students[i].id] = S.students[i];
     var today = todayStr();
+    /* 여러 개면 기록(lesson_note) 끝에 «한 번에 N개» — 누가기록에서 같은 칭찬 한 번인 줄 알 수 있게 */
+    var note2 = per > 1 ? ((note ? note + ' · ' : '') + '한 번에 ' + per + '개') : note, k;
     for(i=0;i<ids.length;i++){
       s = byId[ids[i]] || {};
-      rows.push({
+      for(k=0;k<per;k++) rows.push({
         student_id: ids[i], school_year: nowYear(), semester: nowSem(),
         class_no_snap: s.class_no || (S.selClass && S.selClass.cls) || null,
         number_snap: s.number || null,
-        category: cat, behavior: beh, lesson_note: note, observed_on: today
+        category: cat, behavior: beh, lesson_note: note2, observed_on: today
       });
     }
     var r = await sb.from('observations').insert(rows).select('id');
@@ -4365,11 +4381,14 @@ async function saveObs(){
       return;
     }
     var saved = (r.data || []).length;
-    if(saved !== rows.length) console.warn('[도장] 요청 ' + rows.length + '명 · 저장 ' + saved + '명', r);
-    S.selSt = {}; if($('behIn')) $('behIn').value = ''; _qCache = {};
+    if(saved !== rows.length){
+      console.warn('[도장] 요청 ' + rows.length + '개 · 저장 ' + saved + '개', r);
+      alert('⚠️ 도장 ' + rows.length + '개를 찍으려 했는데 ' + saved + '개만 저장됐어요.\n「👥 학생」 탭에서 확인해 주세요.');
+    }
+    S.selSt = {}; S.stampN = 1; if($('behIn')) $('behIn').value = ''; _qCache = {};
     await loadTeacherObs(); await loadStudents();
     renderGive();
-    toast('🏅 ' + saved + '명에게 도장을 찍었어요!');
+    toast(per > 1 ? '🏅 ' + ids.length + '명에게 ' + per + '개씩, 모두 ' + saved + '개 찍었어요!' : '🏅 ' + saved + '명에게 도장을 찍었어요!');
   } finally { hideLoad(); }
 }
 
