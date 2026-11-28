@@ -754,6 +754,14 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
         <label class="sw"><input type="checkbox" data-cfg="speakKo"> 영어 대사 뒤에 한국어로 한 번 더 말하기</label>
         <label class="sw"><input type="checkbox" data-cfg="readAloud"> 학습목표·브리핑 내용을 한국어 음성으로 읽어주기</label>
 
+        <h3 style="margin-top:34px">웹캠 손동작</h3>
+        <label class="sw"><input type="checkbox" data-cfg="gesture" aria-describedby="gestureHint gestureState"> 웹캠 손동작 켜기</label>
+        <div class="hint" id="gestureHint">부팅이 끝나면 교사 콘솔을 닫고 카메라 가까이에서 한 손을 보여 주세요.
+          주먹을 1초 쥐면 자비스가 종료됩니다. 손바닥을 0.6초 펴면 음악을 켜거나 끄고,
+          엄지를 위나 아래로 0.6초 들면 전체 음량이 15%p씩 바뀝니다. 다음 동작은 2초 뒤에 해 주세요.
+          영상은 이 브라우저에서만 읽습니다. 화면에 띄우거나 저장하거나 보내지 않습니다.</div>
+        <div class="hint" id="gestureState" role="status" data-state="off">웹캠 꺼짐</div>
+
         <h3 style="margin-top:34px">Noise Light</h3>
         <p class="lead">교실 소음을 초록·노랑·빨강으로 보여 주고, 빨강이 이어지면 자비스가 한마디 합니다. 자비스가 말하거나 음악이 나올 땐 재지 않습니다.</p>
         <div class="two">
@@ -883,12 +891,12 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
 /* ============================================================
    J.A.R.V.I.S. — 수업용 데모
    HTML 한 장 · 효과음은 WebAudio 합성
-   3D 리액터 화면만 reactor3d.js + lib/three 를 쓴다 (못 불러오면 2D 화면으로 돈다)
+   3D 리액터는 reactor3d.js + lib/three 를 쓴다 (못 불러오면 2D 화면으로 돈다)
    ============================================================ */
 const $=s=>document.querySelector(s), body=document.body;
 
 /* ---------- 설정 ---------- */
-const DEF={sens:5,lang:'ko-KR',speakKo:false,autoLoop:true,readAloud:true,voiceEn:'',voiceKo:'',pitch:.8,
+const DEF={gesture:false,sens:5,lang:'ko-KR',speakKo:false,autoLoop:true,readAloud:true,voiceEn:'',voiceKo:'',pitch:.8,
   name:'선생님',sir:'sir',owner:'',tagline:'',lines:{},goalStyle:'',orn:'full',gfx:'3d',
   vol:.5,rate:1.15,script:'짝짝 (손뼉 두 번) | 부팅 로그가 흐르고 "Welcome home." | Space\n"You up, JARVIS?" | 자비스가 대답 | 6\n"음악 틀어" | 멋 부린 한마디 뒤에 음악 | 8\n"음악 꺼" | 정숙 — 여기서 수업 분위기로 전환 | 8\n"오늘 날씨 어때?" | 실시간 날씨 위젯 | 1\n"시스템 진단해" | 이 컴퓨터의 진짜 사양 | 3\n"오늘 학습목표" | 목표 공개 → 빈칸이면 아이들에게 질문 → 스페이스바 | 7\n"오늘의 명언" | 명언 하나가 뜨고 자비스가 읽어 줌 | 9\n"자비스, 고생했어" | 종료 인사 | 0',
   bgm:'command',bgmSrc:'audio/theme.mp3',bgmVol:.6,tracks:[],trackIdx:0,
@@ -1688,13 +1696,15 @@ function boot(){
     if(SR){ recWanted=true; setTimeout(startRec,1400); }
   },4700);
 }
+let shuttingDown=false;
 function shutdown(){
-  if(phase!=='online') return;
+  if(phase!=='online'||shuttingDown) return;
+  shuttingDown=true;
   closePanel(); recWanted=false; if(rec){try{rec.stop();}catch(e){}}
   bgmStop(1600);
   sayLine('bye',{then:()=>{
     sfx.down(); body.classList.remove('on'); body.classList.add('standby');
-    phase='standby'; flash(.1);
+    phase='standby'; shuttingDown=false; flash(.1);
   }});
 }
 
@@ -2359,6 +2369,7 @@ function enter(){
   phase='standby'; body.classList.add('standby');
   setTimeout(()=>$('#gate').remove(),900);
   initMic();
+  syncGestures();
   if(!SR) micMsg('이 브라우저는 음성 인식을 지원하지 않습니다 (Chrome/Edge 권장) — 키보드로 조작하세요','#ffc14d');
   if(location.protocol==='file:') showHttpWarn();
 }
@@ -2403,6 +2414,7 @@ function bindCfg(){
       if(k==='name'||k==='tagline') applyIdentity();
       if(k==='orn') applyDisplay();
       if(k==='gfx') applyDisplay(true);
+      if(k==='gesture') syncGestures();
       if(k==='script') renderScript();
       if(k==='bgmSrc') bgmLoad();
       if(k==='lang'&&rec){ try{ rec.stop(); }catch(e){} }
@@ -2676,15 +2688,74 @@ $('#impCfg').onchange=e=>{
   const r=new FileReader();
   r.onload=()=>{ try{
       const o=JSON.parse(r.result);
-      CFG=Object.assign({},DEF,o); saveCfg();
+      CFG=Object.assign({},DEF,o); saveCfg(); syncGestures();
       fillCfg(); fillLines(); applyIdentity(); bgmLoad(); toast('불러왔습니다');
     }catch(err){ toast('파일을 읽지 못했습니다'); } };
   r.readAsText(f);
 };
 $('#reset').onclick=()=>{
-  CFG=JSON.parse(JSON.stringify(DEF)); saveCfg();
+  CFG=JSON.parse(JSON.stringify(DEF)); saveCfg(); syncGestures();
   fillCfg(); fillLines(); applyIdentity(); bgmLoad(); toast('초기화되었습니다');
 };
+
+/* 웹캠은 입장 후, 교사가 켜 둔 경우에만 연다. */
+let gestureController=null, gestureRequested=false, gestureVersion=0;
+function gestureStatus(state,message){
+  const el=$('#gestureState');
+  el.dataset.state=state;
+  el.textContent=message;
+}
+function gestureOnline(){
+  return phase==='online' && !shuttingDown && !document.hidden && !cons.classList.contains('open');
+}
+function handleGesture(name){
+  if(!gestureOnline()) return;
+  flash(.06);
+  switch(name){
+    case 'Closed_Fist':
+      sfx.blip(); shutdown(); break;
+    case 'Open_Palm':
+      sfx.blip(); bgmToggle();
+      if(bgmReady && CFG.bgm!=='off') subtitle(bgmPlaying?'Music on.':'Music off.',bgmPlaying?'음악을 켰습니다.':'음악을 껐습니다.',1800);
+      break;
+    case 'Thumb_Up': volStep(.15); break;
+    case 'Thumb_Down': volStep(-.15); break;
+  }
+}
+function stopGestures(){
+  ++gestureVersion;
+  gestureRequested=false;
+  if(gestureController) gestureController.stop();
+  gestureController=null;
+}
+async function syncGestures(){
+  if(CFG.gesture!==true || phase==='gate'){
+    stopGestures();
+    if(CFG.gesture===true) gestureStatus('pending','입장하면 카메라를 켭니다.');
+    else gestureStatus('off','웹캠 꺼짐');
+    return;
+  }
+  if(gestureRequested) return;
+  gestureRequested=true;
+  const version=++gestureVersion;
+  gestureStatus('starting','손동작 인식을 준비하고 있습니다.');
+  try{
+    const {createGestureController}=await import('./gesture.js');
+    if(version!==gestureVersion) return;
+    gestureController=createGestureController({
+      isOnline:gestureOnline,
+      onGesture:handleGesture,
+      onStatus:(state,message)=>{ if(version===gestureVersion) gestureStatus(state,message); }
+    });
+    await gestureController.start();
+  }catch{
+    if(version!==gestureVersion) return;
+    stopGestures();
+    gestureStatus('error','손동작 인식을 열지 못했습니다. 인터넷 연결을 확인한 뒤 껐다 켜 주세요.');
+  }
+}
+addEventListener('pagehide',stopGestures);
+addEventListener('pageshow',()=>syncGestures());
 
 /* 3D 리액터 — three.js 를 불러오지 못하거나 WebGL 이 없으면 2D 화면이 그대로 남는다 */
 let gl3dTried=false;
