@@ -157,6 +157,7 @@ footer#app-credit{width:100%;margin:40px 0 0;padding:14px 12px;text-align:center
 <tr><td><span class="key">M</span></td><td>마이크 켜기/끄기</td></tr>
 <tr><td><span class="key">F</span></td><td>전체화면</td></tr>
 <tr><td><span class="key">Ctrl</span>+<span class="key">Alt</span>+<span class="key">J</span></td><td>교사 콘솔 (숨은 단축키)</td></tr>
+<tr><td><span class="key">Ctrl</span>+<span class="key">Alt</span>+<span class="key">1</span>~<span class="key">9</span></td><td>비서 바꾸기 — 콘솔 맨 위 목록의 N번째 비서로 (숨은 단축키)</td></tr>
 </table>
 </div>
 
@@ -170,11 +171,24 @@ footer#app-credit{width:100%;margin:40px 0 0;padding:14px 12px;text-align:center
 
 <h2>교사 콘솔 (Ctrl + Alt + J)</h2>
 <p>학생에게 보이지 않는 설정 화면입니다. 고치는 즉시 저장되고, <span class="key">Esc</span>로 닫습니다. 콘솔이 열려 있는 동안엔 숫자키가 먹지 않습니다.</p>
+
+<div class="card blue"><h3>비서를 여러 명 두기 — 학년별 · 연수용</h3>
+<p>콘솔 맨 위 <b>ASSISTANT</b> 줄에서 비서를 고릅니다. 1학년·2학년·연수처럼 <b>상황마다 비서를 따로 만들어 두면</b> 학습목표를 매번 지우고 다시 적지 않아도 됩니다.</p>
+<ul style="margin:0 0 8px;padding-left:20px;line-height:1.9">
+<li><b>＋ 새 비서</b> — 지금 비서를 복제해서 만듭니다(이름·대사·대본은 그대로, 학습목표·브리핑·명단은 비움). 이름은 "2학년", "연수"처럼 짧게.</li>
+<li><b>비서마다 다른 것</b> — 선생님 이름·호칭·부팅 프로필·부제, 자비스 대사, 학습목표, 브리핑, 우리 반 명단, 명언, 시연 대본.<br>
+<b>모든 비서가 같이 쓰는 것</b> — 음성·마이크, 음악 목록, 소음 신호등, 화면 장식, 날씨 위치, 급식 학교.</li>
+<li><b>바꾸는 법 세 가지</b> — 콘솔의 목록에서 고르기 · <span class="key">Ctrl</span>+<span class="key">Alt</span>+<span class="key">1</span>~<span class="key">9</span> (콘솔을 열지 않고, N번째 비서) ·
+주소 뒤에 <code>?p=연수</code> 처럼 이름을 붙여 열기(연수용 즐겨찾기로 좋습니다).</li>
+<li>지금 어느 비서인지는 화면 왼쪽 아래 <span class="jv">ASSISTANT · 연수</span> 로 희미하게 보입니다(비서가 둘 이상일 때만).</li>
+<li>설정 파일 내려받기/불러오기는 <b>지금 고른 비서 하나</b>만 다룹니다.</li>
+</ul></div>
+
 <table>
 <tr><th style="width:24%">탭</th><th>여기서 하는 것</th></tr>
 <tr><td><b>우리 반</b></td><td>명단(이름 | 모둠 | 생일) — <b>이 브라우저에만 저장</b>, 설정 파일에도 안 들어감. 모둠 수, 생일 곡, 오늘 뽑힌 사람 제외</td></tr>
 <tr><td><b>오늘의 명언</b></td><td>하루 하나/무작위 고르기, 내 명언 보태기(명언 | 출처 | 영어), 기본 명언 40여 개</td></tr>
-<tr><td><b>기본 · 이름</b></td><td>선생님 이름(한글 자막), 영어 호칭(기본 sir → Professor, boss 등), 부팅 로그 프로필, 첫 화면 부제, 날씨 위치(위도·경도), <b>급식용 학교 찾기</b>(이름으로 검색 → 클릭)</td></tr>
+<tr><td><b>기본 · 이름</b></td><td>선생님 이름(한글 자막), 영어 호칭(기본 sir → Professor, boss 등), 부팅 로그 프로필, 첫 화면 부제, 날씨 위치(위도·경도), <b>급식용 학교 찾기</b>(이름으로 검색 → 클릭), 화면 장식, <b>리액터 화면</b>(3D · 3D 가볍게 · 2D)</td></tr>
 <tr><td><b>오늘의 학습목표</b></td><td>목표 입력, 연출 방식, 미리보기</td></tr>
 <tr><td><b>자비스 대사</b></td><td>인사·대답·음악·학습목표·소리·종료 등 모든 대사. 한 줄에 하나, <code>영어 | 한글</code> 꼴. <code>{name}</code>은 내 이름, <code>{sir}</code>는 영어 호칭으로 바뀝니다. ▶들어보기로 바로 확인</td></tr>
 <tr><td><b>음악</b></td><td><b>곡 목록</b> — 여러 곡을 넣어 두고 ▶ 로 골라 틀기, ✕ 로 빼기. 재생 방식, 음량. 고른 파일은 이 브라우저가 기억합니다</td></tr>
@@ -195,6 +209,8 @@ footer#app-credit{width:100%;margin:40px 0 0;padding:14px 12px;text-align:center
 <p>콘솔 → 음성·마이크 → <b>박수 감도</b>를 조절하세요. 동그라미 두 개가 박수에 켜지는지 보면서 맞추면 됩니다. 시끄러운 교실은 낮게(1~3).</p></div>
 <div class="qa"><b>목소리가 너무 작아요 / 안 나요</b>
 <p><span class="key">↑</span>를 몇 번 누르세요(처음엔 중간 50%로 시작합니다). 그래도 안 나면 컴퓨터 자체 볼륨을 확인하세요. 영어 목소리가 아예 없으면 Windows 설정 → 시간 및 언어 → 음성에서 영어(영국) 음성을 추가하면 훨씬 자비스답습니다.</p></div>
+<div class="qa"><b>화면이 버벅여요</b>
+<p>가운데 3D 리액터는 컴퓨터가 느리면 스스로 가벼운 단계로 내려갑니다. 그래도 끊기면 콘솔 → 기본 · 이름 → <b>리액터 화면</b>을 「3D 가볍게」나 「2D」로 바꾸세요. HUD 장식도 같은 자리에서 줄일 수 있습니다.</p></div>
 <div class="qa"><b>뽑기 결과를 제가 정할 수 있나요</b>
 <p>네. "발표할 사람 뽑아줘" 하고 이름이 도는 3초 동안 <b>숫자키</b>를 누르면 그 모둠에서 뽑힙니다(모둠 뽑기면 그 모둠). 화면은 끝까지 무작위처럼 돕니다.
 명단에 모둠 번호가 없으면 숫자는 그 번호의 학생입니다. "오늘 이미 뽑힌 사람 제외"를 켜 두면 하루 안에 같은 아이가 두 번 안 뽑힙니다.</p></div>
@@ -230,6 +246,6 @@ footer#app-credit{width:100%;margin:40px 0 0;padding:14px 12px;text-align:center
 
 </main>
 
-<footer id="app-credit">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:11px;opacity:.85;">최종 업데이트: 2026-09-12</span></footer>
+<footer id="app-credit">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:11px;opacity:.85;">최종 업데이트: 2026-11-29</span></footer>
 </body>
 </html>

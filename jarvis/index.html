@@ -11,6 +11,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<script type="importmap">{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
 <style>
 :root{
   --cy:#4fe3ff; --cy2:#0d95c4; --dim:#12495c; --gold:#ffc14d; --red:#ff5470;
@@ -24,6 +25,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:#000;color:var(--ink);
 body{cursor:none}
 body.showcur{cursor:default}
 #bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+/* 3D 리액터(reactor3d.js) — 켜지면 2D 배경과 SVG 리액터는 쉰다 */
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;visibility:hidden;opacity:0;transition:opacity 1.2s}
+body.gl3d #gl{visibility:visible;opacity:1}
+body.gl3d.widget #gl{opacity:.3}
+body.gl3d #bg,body.gl3d #core{display:none}
 .vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 30%,rgba(0,0,0,.72) 100%)}
 .scan{position:fixed;inset:0;pointer-events:none;opacity:.35;
   background:repeating-linear-gradient(0deg,rgba(79,227,255,.045) 0 1px,transparent 1px 3px)}
@@ -95,6 +101,12 @@ body.standby #standby{opacity:1;animation:breathe 3.4s ease-in-out infinite}
 /* 한글은 고정폭에 넣으면 자간이 벌어진다 — 반드시 본문 글꼴로 */
 #bootlog .ko{font-family:var(--ko);letter-spacing:0}
 #bootlog .ttl{font-size:clamp(18px,3.4vmin,42px);letter-spacing:.4em;margin-bottom:1.6vmin;display:block;color:#fff}
+/* 3D 화면에서는 부팅 로그를 왼쪽으로 빼고, 리액터가 오른쪽에서 조립되는 모습을 보여 준다 */
+@media (min-width:900px) and (min-aspect-ratio:27/20){
+  body.gl3d #bootlog{left:5vw;transform:translateY(-50%);width:min(40vw,560px);
+    background:linear-gradient(90deg,rgba(1,7,12,.84) 0%,rgba(1,7,12,.62) 60%,rgba(1,7,12,0) 100%)}
+  body.gl3d.booting .orn{opacity:0}
+}
 
 /* ---------- subtitle ---------- */
 #sub{position:fixed;left:50%;bottom:9.5vmin;transform:translateX(-50%);width:min(92vw,1180px);text-align:center;
@@ -232,10 +244,21 @@ body.tmrend .tmrnum{color:var(--red);text-shadow:0 0 48px rgba(255,84,112,.7);an
 /* ---------- panels: hint & settings ---------- */
 /* ---------- 교사 콘솔 ---------- */
 .cons{position:fixed;inset:0;z-index:70;background:#020910;color:var(--ink);
-  display:none;grid-template-rows:auto 1fr;font-size:14px;font-family:var(--ko)}
+  display:none;grid-template-rows:auto auto 1fr;font-size:14px;font-family:var(--ko)}
 .cons.open{display:grid}
 .consbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;
   border-bottom:1px solid rgba(79,227,255,.25)}
+/* 비서 프로필 줄 — 학년·연수마다 다른 비서를 두고 바꿔 쓴다 */
+.profbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 20px;
+  border-bottom:1px solid rgba(79,227,255,.18);background:rgba(79,227,255,.035)}
+.profbar .pl{font-family:var(--hud);letter-spacing:.22em;color:var(--cy);font-size:12px}
+.cons .profbar select{width:auto;min-width:170px;padding:6px 10px}
+.profbar .profform{display:none;gap:6px;align-items:center}
+.profbar .profform.on{display:flex}
+.cons .profbar .profform input{width:220px;padding:6px 10px}
+.profbar .hint{flex-basis:100%;color:#3d5f6b;font-size:11.5px;line-height:1.75}
+#profTag{position:fixed;left:14px;bottom:14px;z-index:61;font-family:var(--hud);letter-spacing:.2em;
+  font-size:11px;color:var(--cy);opacity:.5;pointer-events:none;display:none}
 .consbar b{font-family:var(--hud);letter-spacing:.22em;color:var(--cy);font-weight:400;font-size:14px}
 .consbar em{font-style:normal;color:var(--ink2);font-size:12.5px}
 .consbar .sp{margin-left:auto;display:flex;gap:10px;align-items:center}
@@ -410,6 +433,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
 </style>
 
 <canvas id="bg"></canvas>
+<canvas id="gl"></canvas>
 <div class="vig"></div><div class="scan"></div><div class="flick" id="flick"></div>
 <div class="brk a"></div><div class="brk b"></div><div class="brk c"></div><div class="brk d"></div>
 
@@ -542,6 +566,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
 </div>
 
 <button id="fab" title="교사 콘솔 (Ctrl+Alt+J)">&#9881;</button>
+<div id="profTag"></div>
 
 <div class="cons" id="cons">
   <div class="consbar">
@@ -550,6 +575,21 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
     <div class="sp"><span id="toast"></span>
       <a class="btn" href="manual/" target="_blank" rel="noopener" style="text-decoration:none">사용 안내</a>
       <button class="btn" id="consClose">닫기 (Esc)</button></div>
+  </div>
+  <div class="profbar" id="profbar">
+    <span class="pl">ASSISTANT</span>
+    <select id="profSel" title="지금 쓸 비서"></select>
+    <button class="btn mini" id="profNew">＋ 새 비서</button>
+    <button class="btn mini" id="profRen">✎ 이름 바꾸기</button>
+    <button class="btn mini warnb" id="profDel">🗑 지우기</button>
+    <span class="profform" id="profForm">
+      <input type="text" id="profName" maxlength="20" placeholder="예) 1학년 · 2학년 · 연수">
+      <button class="btn mini" id="profOk">확인</button>
+      <button class="btn mini" id="profCancel">취소</button>
+    </span>
+    <span class="hint">학년·연수마다 비서를 따로 두고 골라 씁니다. <b style="color:#4fe3ff">이름·호칭·대사·학습목표·브리핑·명단·명언·시연 대본</b>은 비서마다 다르고,
+      음성·음악·소음·화면·날씨·급식 학교는 모든 비서가 함께 씁니다. 새 비서는 지금 비서를 복제해서 시작합니다(학습목표·브리핑·명단은 비움).
+      <b style="color:#ffc14d">Ctrl+Alt+1~9</b> 로 콘솔을 열지 않고 바로 바꾸고, 주소 뒤에 <b style="color:#ffc14d">?p=이름</b> 을 붙이면 그 비서로 열립니다.</span>
   </div>
   <div class="consbody">
     <nav class="constabs">
@@ -588,8 +628,11 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
         <div class="rowb"><button class="btn" data-play="welcome">▶ 부팅 인사 들어보기</button></div>
 
         <h3 style="margin-top:34px">Display</h3>
-        <p class="lead">화면 장식입니다. 전자칠판이 버벅이면 줄이세요.</p>
+        <p class="lead">화면 장식입니다. 전자칠판이 버벅이면 줄이세요. 3D 리액터는 컴퓨터가 느리면 스스로 가벼운 단계로 내려갑니다.</p>
         <div class="two">
+          <div class="fld"><label>리액터 화면</label>
+            <select data-cfg="gfx"><option value="3d">3D — 금속 리액터와 빛 번짐 (기본)</option>
+              <option value="3d-lite">3D 가볍게 — 빛 번짐 없이</option><option value="2d">2D — 예전 화면</option></select></div>
           <div class="fld"><label>HUD 장식</label>
             <select data-cfg="orn"><option value="full">전부 — 계기판·데이터·육각 메시 (기본)</option>
               <option value="lite">가볍게 — 육각 메시만</option><option value="off">끄기 — 리액터만</option></select></div>
@@ -785,6 +828,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
         <h3 style="margin-top:32px">Keys</h3>
         <div class="kb">
           <span class="key">Ctrl+Alt+J</span><span>이 교사 콘솔 열기/닫기 (숨은 단축키)</span>
+          <span class="key">Ctrl+Alt+1~9</span><span>비서 바꾸기 — 콘솔 맨 위 목록의 N번째 비서로 (숨은 단축키)</span>
           <span class="key">Space</span><span>부팅 · 학습목표 빈칸 공개</span>
           <span class="key">↑ ↓</span><span>소리 크기 (자비스가 대답하며 바꿈)</span>
           <span class="key">1</span><span>날씨</span>
@@ -814,15 +858,15 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
       <section data-p="data">
         <h3>Backup &amp; Share</h3>
         <p class="lead">설정은 이 브라우저에 저장됩니다. 다른 선생님께 파일로 건네주면 그대로 쓰실 수 있어요
-          (음원 파일은 저작권 때문에 포함되지 않습니다).</p>
+          (음원 파일은 저작권 때문에 포함되지 않습니다). 파일은 <b style="color:#4fe3ff">위에서 고른 비서 하나</b>의 설정입니다.</p>
         <div class="rowb">
           <button class="btn" id="expCfg">설정 내려받기 (.json)</button>
         </div>
-        <div class="fld" style="margin-top:20px"><label>설정 불러오기</label>
+        <div class="fld" style="margin-top:20px"><label>설정 불러오기 — 지금 고른 비서에 덮어씁니다</label>
           <input type="file" id="impCfg" accept="application/json,.json"></div>
         <div class="fld" style="margin-top:26px"><label>처음 상태로</label>
-          <div class="rowb"><button class="btn warnb" id="reset">모든 설정 초기화</button></div>
-          <div class="hint">이름·대사·학습목표·브리핑이 모두 기본값으로 돌아갑니다.</div></div>
+          <div class="rowb"><button class="btn warnb" id="reset">이 비서 설정 초기화</button></div>
+          <div class="hint">지금 고른 비서의 이름·대사·학습목표·브리핑과 공통 설정(음성·음악·소음·날씨·급식)이 기본값으로 돌아갑니다. 다른 비서는 그대로입니다.</div></div>
         <div class="hint" style="margin-top:28px;line-height:1.9">
           제작 · 토니 스타크와 같은 기술력을 가진 선생님<br>
           이 앱은 수업 도입용 데모입니다. 마음껏 고쳐 쓰세요.
@@ -833,18 +877,19 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
   </div>
 </div>
 
-<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-09-12</span></footer>
+<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-11-29</span></footer>
 
 <script>
 /* ============================================================
    J.A.R.V.I.S. — 수업용 데모
-   단일 HTML · 외부 파일 0 · 효과음은 WebAudio 합성
+   HTML 한 장 · 효과음은 WebAudio 합성
+   3D 리액터 화면만 reactor3d.js + lib/three 를 쓴다 (못 불러오면 2D 화면으로 돈다)
    ============================================================ */
 const $=s=>document.querySelector(s), body=document.body;
 
 /* ---------- 설정 ---------- */
 const DEF={sens:5,lang:'ko-KR',speakKo:false,autoLoop:true,readAloud:true,voiceEn:'',voiceKo:'',pitch:.8,
-  name:'선생님',sir:'sir',owner:'',tagline:'',lines:{},goalStyle:'',orn:'full',
+  name:'선생님',sir:'sir',owner:'',tagline:'',lines:{},goalStyle:'',orn:'full',gfx:'3d',
   vol:.5,rate:1.15,script:'짝짝 (손뼉 두 번) | 부팅 로그가 흐르고 "Welcome home." | Space\n"You up, JARVIS?" | 자비스가 대답 | 6\n"음악 틀어" | 멋 부린 한마디 뒤에 음악 | 8\n"음악 꺼" | 정숙 — 여기서 수업 분위기로 전환 | 8\n"오늘 날씨 어때?" | 실시간 날씨 위젯 | 1\n"시스템 진단해" | 이 컴퓨터의 진짜 사양 | 3\n"오늘 학습목표" | 목표 공개 → 빈칸이면 아이들에게 질문 → 스페이스바 | 7\n"오늘의 명언" | 명언 하나가 뜨고 자비스가 읽어 줌 | 9\n"자비스, 고생했어" | 종료 인사 | 0',
   bgm:'command',bgmSrc:'audio/theme.mp3',bgmVol:.6,tracks:[],trackIdx:0,
   goal:'',
@@ -867,12 +912,58 @@ let analyser=null, freq=null, earLevel=0, base=0, lastOnset=0, firstClap=0, ears
 /* ============================================================
    1. 효과음 (합성)
    ============================================================ */
-let AC=null, master=null;
+let AC=null, master=null, fxWet=null, noiseB=null;
 function ac(){
   if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)();
-    master=AC.createGain(); master.gain.value=.25+.65*mvol(); master.connect(AC.destination); }
+    master=AC.createGain(); master.gain.value=.25+.65*mvol();
+    // 여러 소리가 겹쳐도 찢어지지 않게 눌러 준다
+    const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-16; comp.knee.value=12; comp.ratio.value=6; comp.attack.value=.004; comp.release.value=.24;
+    const trim=AC.createGain(); trim.gain.value=.88;      // 소리 크기 100%에서도 넘치지 않게 남겨 두는 여유
+    master.connect(comp); comp.connect(trim); trim.connect(AC.destination);
+    // 공간 울림 — 잡음으로 만든 잔향 (파일 없음)
+    const len=Math.floor(AC.sampleRate*2.6), ir=AC.createBuffer(2,len,AC.sampleRate);
+    for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch);
+      for(let i=0;i<len;i++){ const k=i/len; d[i]=(Math.random()*2-1)*Math.pow(1-k,2.8)*(k<.01?k/.01:1); } }
+    const conv=AC.createConvolver(); conv.buffer=ir;
+    fxWet=AC.createGain(); fxWet.gain.value=.55; fxWet.connect(conv); conv.connect(master);
+    noiseB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);
+    { const d=noiseB.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  }
   if(AC.state==='suspended') AC.resume();
   return AC;
+}
+/* 묵직한 소리용 — 높이(f)·크기(g)·필터를 [초, 값] 시간표로 움직인다. noise:1 이면 잡음, wet 은 울림에 보내는 양 */
+function ramp(p,pts,t0){
+  p.setValueAtTime(Math.max(pts[0][1],.0001),t0);
+  for(let i=1;i<pts.length;i++) p.exponentialRampToValueAtTime(Math.max(pts[i][1],.0001),t0+pts[i][0]);
+}
+function synth(o){
+  const c=ac(), t=c.currentTime+(o.when||0);
+  let src;
+  if(o.noise){ src=c.createBufferSource(); src.buffer=noiseB; src.loop=true; }
+  else{ src=c.createOscillator(); src.type=o.type||'sine'; ramp(src.frequency,o.f,t); if(o.detune) src.detune.value=o.detune; }
+  const g=c.createGain(); ramp(g.gain,o.g,t);
+  let n=src;
+  if(o.flt){ const b=c.createBiquadFilter(); b.type=o.flt.type||'lowpass'; b.Q.value=o.flt.q||.8; ramp(b.frequency,o.flt.f,t); n.connect(b); n=b; }
+  n.connect(g); g.connect(master);
+  if(o.wet){ const w=c.createGain(); w.gain.value=o.wet; g.connect(w); w.connect(fxWet); }
+  src.start(t); src.stop(t+o.dur+.1);
+}
+/* 쇠가 맞물리는 소리 — 배음이 어긋난 여러 음 + 부딪히는 순간의 잡음 + 몸통 울림 */
+function clank(when,gain,pitch){
+  const p=pitch||1;
+  [[211,.5],[487,.42],[743,.3],[1129,.22],[1871,.16],[2633,.1]].forEach(([f,d],i)=>
+    synth({type:i%2?'square':'sine',f:[[0,f*p]],g:[[0,gain/(1+i*.6)],[d,.0001]],flt:{f:[[0,5200]]},when,dur:d,wet:.5}));
+  synth({noise:1,g:[[0,gain*1.3],[.05,.0001]],flt:{type:'bandpass',q:1.2,f:[[0,2400]]},when,dur:.06,wet:.4});
+  synth({type:'sine',f:[[0,120],[.18,46]],g:[[0,gain*1.5],[.22,.0001]],when,dur:.22});
+}
+/* 모터가 돌아가는 소리 */
+function servo(when,dur,f0,f1,gain){
+  synth({type:'sawtooth',f:[[0,f0],[dur*.7,f1],[dur,f1*.82]],g:[[0,.0001],[.03,gain],[dur*.85,gain],[dur,.0001]],
+    flt:{type:'bandpass',q:5,f:[[0,f0*3],[dur,f1*3]]},when,dur,wet:.18});
+  synth({type:'square',f:[[0,f0*2.01],[dur*.7,f1*2.01],[dur,f1*1.64]],g:[[0,.0001],[.03,gain*.22],[dur,.0001]],
+    flt:{f:[[0,2600]]},when,dur});
 }
 function osc(type,f0,f1,dur,g0,g1,when,lp){
   const c=ac(), t=c.currentTime+(when||0);
@@ -1045,14 +1136,45 @@ function bgmToggle(){
 }
 
 const sfx={
-  boot(){ osc('sawtooth',48,420,2.6,.001,.16,0,1400); osc('sine',180,900,2.2,.001,.09,.15);
-          osc('sine',1200,2400,.5,.0001,.05,2.3); },
-  up(){ osc('sine',520,1320,.22,.14,.0001); osc('square',260,660,.18,.03,.0001,.02,2200); },
+  /* 부팅 — 시간은 부팅 로그 줄과 reactor3d.js 의 시간표(T)에 맞춘 값 */
+  boot(){
+    // 0.0 전원이 걸리는 충격
+    synth({type:'sine',f:[[0,140],[.5,34],[1.6,30]],g:[[0,.9],[.25,.6],[1.7,.0001]],dur:1.7,wet:.25});
+    synth({noise:1,g:[[0,.5],[.12,.0001]],flt:{f:[[0,900],[.12,120]]},dur:.14,wet:.3});
+    // 0 → 4.3 터빈이 올라간다
+    [0,7,-9].forEach(d=>synth({type:'sawtooth',detune:d,f:[[0,36],[1.2,52],[3.4,170],[4.3,260]],
+      g:[[0,.0001],[.4,.1],[3.6,.2],[4.3,.26],[4.45,.0001]],flt:{q:2,f:[[0,160],[2,700],[4.3,4200]]},dur:4.45,wet:.2}));
+    synth({noise:1,g:[[0,.0001],[1.5,.03],[4.25,.3],[4.4,.0001]],flt:{type:'bandpass',q:1.6,f:[[0,240],[4.3,5200]]},dur:4.4,wet:.35});
+    // 0.7 고정 장치 세 개가 물린다
+    servo(.5,.22,220,520,.07); clank(.7,.34,1); clank(.79,.28,1.12); clank(.88,.3,.94);
+    // 1.25 톱니가 돌기 시작한다 · 1.8 조리개가 열린다
+    servo(1.25,.5,160,640,.08);
+    servo(1.8,.6,300,900,.07); clank(2.42,.3,.8);
+    // 2.35 코일 열두 개가 차례로 켜진다
+    for(let i=0;i<12;i++) synth({type:'triangle',f:[[0,660*Math.pow(2,i/12)]],g:[[0,.07],[.12,.0001]],when:2.35+i*.055,dur:.13,wet:.5});
+    // 2.9 홀로그램 고리
+    synth({type:'sine',f:[[0,900],[.5,2400]],g:[[0,.0001],[.05,.06],[.6,.0001]],when:2.9,dur:.6,wet:.6});
+    // 4.3 출력이 다 열린다
+    synth({type:'sine',f:[[0,95],[.4,38],[1.8,30]],g:[[0,1],[.3,.7],[2,.0001]],when:4.3,dur:2,wet:.3});
+    synth({noise:1,g:[[0,.45],[.9,.0001]],flt:{f:[[0,7000],[.9,300]]},when:4.3,dur:.95,wet:.5});
+    [110,164.8,220,329.6].forEach((f,i)=>synth({type:'sawtooth',detune:i*4,f:[[0,f]],g:[[0,.0001],[.04,.09],[1.9,.0001]],
+      flt:{q:1,f:[[0,3800],[1.9,400]]},when:4.3,dur:1.9,wet:.5}));
+  },
+  up(){ osc('sine',520,1320,.22,.14,.0001); osc('square',260,660,.18,.03,.0001,.02,2200);
+        synth({type:'sine',f:[[0,130],[.3,62]],g:[[0,.3],[.4,.0001]],dur:.4,wet:.3});
+        synth({type:'triangle',f:[[0,1320]],g:[[0,.0001],[.02,.06],[.7,.0001]],when:.16,dur:.7,wet:.7}); },
   blip(){ osc('sine',880,1180,.09,.09,.0001); },
   open(){ osc('sine',300,760,.3,.11,.0001); osc('triangle',900,1500,.2,.04,.0001,.05); },
   close(){ osc('sine',700,240,.26,.09,.0001); },
   alarm(){ for(let i=0;i<5;i++){ osc('square',1046,1046,.13,.12,.0001,i*.28,3000); osc('square',1568,1568,.13,.09,.0001,i*.28+.09,3000);} },
-  down(){ osc('sawtooth',420,40,2.2,.14,.0001,0,1100); osc('sine',600,80,1.6,.06,.0001,.1); }
+  /* 종료 — 터빈이 내려가고, 조리개가 닫히고, 고정 장치가 풀린 뒤 마지막 울림 */
+  down(){
+    [0,6].forEach(d=>synth({type:'sawtooth',detune:d,f:[[0,240],[1.9,30]],g:[[0,.22],[1.5,.12],[2.1,.0001]],
+      flt:{q:2,f:[[0,3200],[2,140]]},dur:2.1,wet:.25}));
+    synth({noise:1,g:[[0,.2],[1.6,.0001]],flt:{type:'bandpass',q:1.4,f:[[0,4200],[1.6,200]]},dur:1.6,wet:.3});
+    servo(.9,.55,820,260,.06); clank(1.45,.3,.8); clank(1.85,.22,1.05);
+    synth({type:'sine',f:[[0,70],[.8,26]],g:[[0,.8],[1,.0001]],when:2,dur:1,wet:.3});
+  }
 };
 
 /* ============================================================
@@ -1146,7 +1268,13 @@ function draw(){
   const now=performance.now(), dt=Math.min(.05,(now-lastT)/1000); lastT=now;
   speechEnvelope(dt);
   const sp=speechLevel, t=now/1000;
-  document.documentElement.style.setProperty('--lvl',Math.max(earLevel,sp*.9).toFixed(3));
+  const lv=Math.max(earLevel,sp*.9);
+  document.documentElement.style.setProperty('--lvl',lv.toFixed(3));
+  if(window.J3D&&J3D.on){                 // 3D 화면이 켜져 있으면 2D 배경은 쉬고 값만 넘긴다
+    J3D.lvl=lv; J3D.sp=sp;
+    if(rings.length){ J3D.ring(); rings.length=0; }
+    return requestAnimationFrame(draw);
+  }
   cx.clearRect(0,0,W,H);
   const act=(phase==='online'||phase==='booting');
   // grid
@@ -2191,6 +2319,8 @@ function keyOf(e){
 addEventListener('keydown',e=>{
   const k=keyOf(e);
   if(e.ctrlKey&&e.altKey&&k==='j'){ e.preventDefault(); return toggleCons(); }   // 숨은 교사 콘솔
+  if(e.ctrlKey&&e.altKey&&/^[1-9]$/.test(k)){                                    // Ctrl+Alt+숫자 = N번째 비서로
+    const p=PROF.list[+k-1]; if(p){ e.preventDefault(); profSwitch(p.id); } return; }
   const consOpen=$('#cons')&&$('#cons').classList.contains('open');
   if(k==='escape'&&consOpen){ e.preventDefault(); return closeCons(); }
   if(e.target&&e.target.matches&&e.target.matches('input,textarea,select')) return;
@@ -2272,6 +2402,7 @@ function bindCfg(){
       CFG[k]=v; saveCfg(); toast('저장됨');
       if(k==='name'||k==='tagline') applyIdentity();
       if(k==='orn') applyDisplay();
+      if(k==='gfx') applyDisplay(true);
       if(k==='script') renderScript();
       if(k==='bgmSrc') bgmLoad();
       if(k==='lang'&&rec){ try{ rec.stop(); }catch(e){} }
@@ -2314,6 +2445,71 @@ function fillLines(){
   [...document.querySelectorAll('[data-line]')].forEach(ta=>{ ta.value=lineSet(ta.dataset.line).join('\n'); });
 }
 function fillCons(){ buildLines(); bindCfg(); fillCfg(); fillLines(); }
+
+/* ---------- 비서 프로필 — 학년·연수마다 다른 비서를 두고 바꿔 쓴다 ----------
+   비서마다 따로 두는 항목만 PROF_KEYS. 나머지(음성·음악·소음·화면·날씨·급식 학교)는 모든 비서가 함께 쓴다.
+   저장: jarvis-cfg = 지금 쓰는 비서(전과 같음) · jarvis-profiles = 목록 · jarvis-prof:<id> = 비서별 스냅샷 */
+const PROF_KEYS=['name','sir','owner','tagline','lines','goal','goalStyle','brief','script',
+  'roster','groups','pickNoRepeat','bdayTrack','quoteMode','quotes','quoteDefaults'];
+const PROF_FRESH={goal:'',brief:'',roster:''};          // 새 비서를 복제할 때 비우는 것
+let PROF={active:'p1',list:[{id:'p1',name:'기본'}]};
+try{ const o=JSON.parse(localStorage.getItem('jarvis-profiles')||'null');
+  if(o&&Array.isArray(o.list)&&o.list.length&&o.list.some(p=>p.id===o.active)) PROF=o; }catch(e){}
+const profSave=()=>localStorage.setItem('jarvis-profiles',JSON.stringify(PROF));
+const profCur=()=>PROF.list.find(p=>p.id===PROF.active)||PROF.list[0];
+const profPart=src=>{ const o={}; PROF_KEYS.forEach(k=>{ if(k in src) o[k]=src[k]; }); return o; };
+const profSnapshot=()=>localStorage.setItem('jarvis-prof:'+PROF.active,JSON.stringify(profPart(CFG)));
+function profActivate(id){                              // 저장해 둔 비서를 CFG 에 올린다 — 공통 항목은 지금 값 그대로
+  let snap={}; try{ snap=JSON.parse(localStorage.getItem('jarvis-prof:'+id)||'{}'); }catch(e){}
+  const shared={}; Object.keys(CFG).forEach(k=>{ if(!PROF_KEYS.includes(k)) shared[k]=CFG[k]; });
+  CFG=Object.assign({},DEF,shared,snap); PROF.active=id; profSave(); saveCfg();
+}
+function profApplyUI(){
+  const sel=$('#profSel'); if(sel) sel.innerHTML=PROF.list.map((p,i)=>'<option value="'+p.id+'"'
+    +(p.id===PROF.active?' selected':'')+'>'+(i+1)+'. '+escT(p.name)+'</option>').join('');
+  const tag=$('#profTag'); if(tag){ tag.textContent='ASSISTANT · '+profCur().name; tag.style.display=PROF.list.length>1?'block':'none'; }
+  const del=$('#profDel'); if(del) del.disabled=PROF.list.length<2;
+  applyIdentity(); fillCfg(); fillLines(); fillBdayTrack();
+}
+function profSwitch(id,quiet){
+  const p=PROF.list.find(x=>x.id===id); if(!p) return;
+  if(id!==PROF.active){ profSnapshot(); profActivate(id); }
+  profApplyUI();
+  if(quiet) return;
+  if(cons.classList.contains('open')) toast('비서 전환 · '+p.name);
+  else subtitle('Switching assistant: '+p.name,'비서 전환 · '+p.name,2400);
+}
+function profCreate(name){
+  const id='p'+Date.now().toString(36);
+  profSnapshot();
+  const base=Object.assign(profPart(CFG),PROF_FRESH);   // 지금 비서를 복제하되 학습목표·브리핑·명단은 비운다
+  localStorage.setItem('jarvis-prof:'+id,JSON.stringify(base));
+  PROF.list.push({id,name}); profActivate(id); profApplyUI(); toast('새 비서 · '+name);
+}
+function profDelete(){
+  if(PROF.list.length<2) return;
+  const i=PROF.list.findIndex(p=>p.id===PROF.active), gone=PROF.list[i];
+  PROF.list.splice(i,1); localStorage.removeItem('jarvis-prof:'+gone.id);
+  profActivate(PROF.list[Math.max(0,i-1)].id); profApplyUI(); toast('지웠습니다 · '+gone.name);
+}
+const profForm=$('#profForm'), profNameIn=$('#profName'); let profMode='';
+function profFormOpen(mode){ profMode=mode; profNameIn.value=mode==='ren'?profCur().name:''; profForm.classList.add('on'); profNameIn.focus(); }
+function profFormClose(){ profForm.classList.remove('on'); profMode=''; }
+$('#profNew').onclick=()=>profFormOpen('new');
+$('#profRen').onclick=()=>profFormOpen('ren');
+$('#profCancel').onclick=profFormClose;
+$('#profOk').onclick=()=>{ const n=profNameIn.value.trim(); if(!n) return profNameIn.focus();
+  if(profMode==='new') profCreate(n); else { profCur().name=n; profSave(); profApplyUI(); toast('이름을 바꿨습니다'); }
+  profFormClose(); };
+profNameIn.addEventListener('keydown',e=>{ if(e.isComposing) return;
+  if(e.key==='Enter'){ e.preventDefault(); $('#profOk').click(); }
+  if(e.key==='Escape'){ e.stopPropagation(); profFormClose(); } });
+$('#profSel').onchange=e=>profSwitch(e.target.value);
+let profDelArm=null;                                    // 지우기는 두 번 눌러야 (대화상자를 띄우면 전체화면이 풀린다)
+$('#profDel').onclick=()=>{ const b=$('#profDel');
+  if(profDelArm){ clearTimeout(profDelArm); profDelArm=null; b.textContent='🗑 지우기'; profDelete(); return; }
+  b.textContent='한 번 더 누르면 「'+profCur().name+'」 을 지웁니다';
+  profDelArm=setTimeout(()=>{ profDelArm=null; b.textContent='🗑 지우기'; },3000); };
 
 /* 들어보기 · 기본값으로 (콘솔 전체에 위임) */
 cons.addEventListener('click',e=>{
@@ -2490,9 +2686,25 @@ $('#reset').onclick=()=>{
   fillCfg(); fillLines(); applyIdentity(); bgmLoad(); toast('초기화되었습니다');
 };
 
-function applyDisplay(){
+/* 3D 리액터 — three.js 를 불러오지 못하거나 WebGL 이 없으면 2D 화면이 그대로 남는다 */
+let gl3dTried=false;
+function load3D(reset){
+  const m=CFG.gfx||'3d';
+  if(window.J3D) return J3D.setMode(m,reset);
+  if(m==='2d'||gl3dTried) return; gl3dTried=true;
+  import('./reactor3d.js').then(mod=>mod.start({canvas:$('#gl'),mode:m}))
+    .catch(e=>{ console.warn('[jarvis] 3D 화면을 열지 못해 2D 화면으로 둡니다',e); });
+}
+function applyDisplay(reset){
   body.classList.toggle('ornlite',CFG.orn==='lite'); body.classList.toggle('ornoff',CFG.orn==='off');
+  load3D(reset);
 }
 applyDisplay(); applyIdentity(); fillCons(); bgmLoad();
+profApplyUI();
+(function(){                                            // 주소 뒤 ?p=이름 (또는 ?p=번호) → 그 비서로 연다
+  const q=(new URLSearchParams(location.search).get('p')||'').trim().toLowerCase(); if(!q) return;
+  const p=PROF.list.find(x=>x.name.trim().toLowerCase()===q)||(/^\d+$/.test(q)?PROF.list[+q-1]:null);
+  if(p&&p.id!==PROF.active) profSwitch(p.id,true);
+})();
 
 </script>
