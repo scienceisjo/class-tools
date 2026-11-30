@@ -9,6 +9,7 @@
 <script src="school.js?v=2610123"></script>
 <script src="video.js?v=2608301"></script>
 <script src="mood.js?v=2611091"></script>
+<script src="memo.js?v=2611301"></script>
 <style>
   :root{
     --bg:#f4f7fc; --panel:#ffffff; --panel2:#eef2fa; --line:#e3e8f4;
@@ -422,6 +423,22 @@
     word-break:keep-all;overflow-wrap:anywhere;transition:opacity .5s}
   .mcard .ma.hide{opacity:0}
   .mcard .mline{width:28%;height:3px;border-radius:3px;background:var(--line);flex:0 0 auto}
+  /* OX · 4지선다 — 문제 아래에 보기를 먼저 보여 주고, 답이 나올 때 정답 칸만 초록(✓)으로 남깁니다.
+     칸이 넓고 낮아서(전자칠판 1080p 에서 약 1235×173) 정답 줄은 따로 두지 않습니다. 글자 크기는 fitMemo 가 정함 */
+  .mcard .mopts{display:none;width:100%;gap:.5em;justify-content:center;flex:0 0 auto}
+  .mcard .mopts.ox{display:flex}
+  .mcard .mopts.mc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:left}   /* 보기가 길면 JS 가 2칸으로 */
+  .mopts .mopt{background:var(--panel);border:.1em solid var(--line);border-radius:.5em;padding:.25em .6em;
+    font-weight:800;line-height:1.25;color:var(--txt);overflow-wrap:anywhere;word-break:keep-all;
+    transition:opacity .45s,background .45s,border-color .45s,color .45s}
+  .mopts.ox .mopt{min-width:2.3em;text-align:center;font-size:1.4em;font-weight:900;padding:.05em .5em}
+  .mopts.ox .mopt[data-v=O]{color:var(--accent);border-color:var(--accent)}
+  .mopts.ox .mopt[data-v=X]{color:var(--urgent);border-color:var(--urgent)}
+  .mopts.mc .mopt b{color:var(--accent);margin-right:.3em}
+  .mopts.rev .mopt{opacity:.28}
+  .mopts.rev .mopt.ok{opacity:1;background:var(--green);border-color:var(--green);color:#fff}
+  .mopts.rev .mopt.ok b{color:#fff}
+  .mopts.rev .mopt.ok::after{content:' ✓';font-weight:900}
   .mbar{flex:0 0 auto;height:.42rem;background:var(--line);border-radius:99px;overflow:hidden}
   .mbar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
 
@@ -749,6 +766,7 @@
           </div>
           <div class="mcard" id="mCard" onclick="memoTap()">
             <div class="mq" id="mQ"></div>
+            <div class="mopts" id="mOpts"></div>
             <div class="mline" id="mLine"></div>
             <div class="ma" id="mA"></div>
           </div>
@@ -1270,7 +1288,8 @@ async function loadNotices(){
     .order('pinned',{ascending:false}).order('created_at',{ascending:false});
   if(error){ markOffline(true); return; }
   markOffline(false);
-  const list = data || [];
+  // 학생이 올린 반 공지는 그 반 보드에만 — 복도(중앙) 보드에는 우리 반 소식이 섞이지 않게
+  const list = (data || []).filter(n => CLASS_MODE || !n.by_student);
 
   // 긴급공지 → 상단 배너
   const urgent = list.filter(n => n.category==='긴급').filter(forThisBoard);
@@ -1387,7 +1406,7 @@ function noticeItemHtml(n){
   return `<div class="nitem"><div class="ntext">
     <div class="nhead"><span class="cat cat-${n.category}">${icon} ${esc(catLabel)} · ${gradeTxt}</span>
       ${n.dept?`<span class="ndept">${esc(n.dept)}</span>`:''}
-      <span class="nmeta">${n.author_name?esc(n.author_name)+' 선생님':''} ${fmtDate(n.created_at)}</span></div>
+      <span class="nmeta">${n.author_name?esc(n.author_name)+(n.by_student?'':' 선생님'):''} ${fmtDate(n.created_at)}</span></div>
     <div class="ntitle">${esc(n.title)}</div>
     ${n.body?`<div class="nbody">${esc(n.body)}</div>`:''}
     </div>${qr}</div>`;
@@ -1495,15 +1514,16 @@ function buildMemo(){
   memoDecks.forEach(d=>{
     const cards = Array.isArray(d.cards) ? d.cards : [];
     cards.forEach((c,i)=>{
-      const q = String(c?.q ?? '').trim(); if(!q) return;
-      MEMO.push({ q, a:String(c?.a ?? '').trim(), deck:d, n:i+1, of:cards.length, key:`${d.id}:${i}` });
+      const k = MemoCards.normalize(c); if(!k) return;       // { t:'sa'|'ox'|'mc', q, a, c }
+      MEMO.push({ ...k, deck:d, n:i+1, of:cards.length, key:`${d.id}:${i}` });
     });
   });
   document.body.classList.toggle('hasmemo', MEMO.length > 0);
   $('ntMemo').innerHTML = '🧠 암기' + (MEMO.length ? ` <b>${MEMO.length}</b>` : '');
   // 보던 카드가 그대로 있으면 이어서, 없어졌으면 처음부터
   const k = cur ? MEMO.findIndex(m => m.key===cur.key) : -1;
-  const same = k >= 0 && MEMO[k].q===cur.q && MEMO[k].a===cur.a;
+  const same = k >= 0 && MEMO[k].q===cur.q && MEMO[k].a===cur.a && MEMO[k].t===cur.t
+               && JSON.stringify(MEMO[k].c)===JSON.stringify(cur.c);
   memoIdx = k >= 0 ? k : 0;
   applyNoticeMode(!same);
 }
@@ -1525,9 +1545,12 @@ function applyNoticeMode(restart){
     if(was) rebuildStage();          // 가려져 있던 동안엔 칸 크기를 잴 수 없어 다시 배치
   }
 }
-function memoDuration(m){              // 6~16초, 글자가 많을수록 길게
-  return Math.min(16, Math.max(6, 5 + (m.q.length + m.a.length) * 0.12)) * 1000;
+function memoDuration(m){              // 단답 6~16초, 보기를 읽고 골라야 하는 OX·4지선다는 8~20초 (글자가 많을수록 길게)
+  const len = m.q.length + m.a.length + (m.c ? m.c.join('').length : 0);
+  return (m.t==='sa' ? Math.min(16, Math.max(6, 5 + len*0.12))
+                     : Math.min(20, Math.max(8, 7 + len*0.12))) * 1000;
 }
+function memoRevealAt(m){ return m.t==='sa' ? 0.45 : 0.6; }   // 보기가 있으면 생각할 시간을 더 줌
 function stopMemo(){
   clearTimeout(memoTimer); clearTimeout(memoRevealTimer);
   memoTimer = memoRevealTimer = null;
@@ -1543,12 +1566,29 @@ function showMemo(i){
   $('mWho').textContent = (d.author_name ? d.author_name + (d.by_student ? '' : ' 선생님') + ' · ' : '') + tgt;   // 학생 카드는 「학생 ○○○」
   $('mPos').textContent = `${memoIdx+1} / ${MEMO.length}`;
   $('mQ').textContent = m.q;
-  $('mA').textContent = m.a;
-  $('mA').style.display = $('mLine').style.display = m.a ? '' : 'none';
-  $('mA').classList.toggle('hide', !!m.a);
+  renderMemoOpts(m);
+  const typed = m.t !== 'sa';                         // OX·4지선다: 정답은 보기 칸이 초록으로 알려 주므로 답 글줄은 숨김
+  $('mA').textContent = typed ? '' : m.a;
+  $('mA').style.display = $('mLine').style.display = (m.a && !typed) ? '' : 'none';
+  $('mA').classList.toggle('hide', !!m.a);            // 숨김 표시는 그대로 둠 — 카드를 누르면 답이 나오는 흐름(memoTap)이 이 표시로 판단
   fitMemo();
   memoDur = memoDuration(m);
-  memoRun(memoDur, m.a ? memoDur * 0.45 : -1);
+  memoRun(memoDur, m.a ? memoDur * memoRevealAt(m) : -1);
+}
+/* OX · 4지선다: 문제 아래에 보기 — 답이 나오면(memoReveal) 정답만 초록으로 남습니다 */
+function renderMemoOpts(m){
+  const box = $('mOpts');
+  if(m.t==='ox'){
+    box.className = 'mopts ox';
+    box.innerHTML = ['O','X'].map(v=>`<span class="mopt${v===m.a?' ok':''}" data-v="${v}">${v}</span>`).join('');
+  } else if(m.t==='mc'){
+    box.className = 'mopts mc';
+    box.style.gridTemplateColumns = `repeat(${Math.max(...m.c.map(t=>t.length)) > 12 ? 2 : 4},minmax(0,1fr))`;
+    box.innerHTML = m.c.map((t,i)=>`<span class="mopt${String(i+1)===m.a?' ok':''}"><b>${MemoCards.CIRC[i]}</b>${esc(t)}</span>`).join('');
+  } else {
+    box.className = 'mopts'; box.innerHTML = '';
+  }
+  if(m.t!=='mc') box.style.gridTemplateColumns = '';
 }
 function memoRun(left, revealIn){
   memoLeft = left; memoRevealLeft = revealIn; memoStartAt = Date.now();
@@ -1564,6 +1604,7 @@ function memoRun(left, revealIn){
 }
 function memoReveal(){
   $('mA').classList.remove('hide');
+  $('mOpts').classList.add('rev');
   memoRevealLeft = -1;
 }
 /* 카드를 누르면: 답이 아직이면 답, 이미 보이면 다음 장 */
@@ -1596,12 +1637,14 @@ function memoTogglePause(){
 }
 /* 칸에 맞게 글자 크기 — 짧은 단어는 크게, 긴 문장은 작게 */
 function fitMemo(){
-  const card = $('mCard'), q = $('mQ'), a = $('mA');
+  const card = $('mCard'), q = $('mQ'), a = $('mA'), o = $('mOpts');
   if(!card || !card.clientHeight) return;
-  let qs = 6.2, as = 4.0;
-  const set = () => { q.style.fontSize = qs+'rem'; a.style.fontSize = as+'rem'; };
+  const typed = !!o.innerHTML;                       // OX·4지선다는 문제 + 보기가 한 칸에 들어가야 해서 더 작게 시작
+  let qs = typed ? 3.4 : 6.2, as = 4.0;
+  const set = () => { q.style.fontSize = qs+'rem'; a.style.fontSize = as+'rem';
+                      if(typed) o.style.fontSize = Math.max(0.75, qs*0.58)+'rem'; };
   set();
-  for(let k=0; k<40 && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2) && qs > 1.2; k++){
+  for(let k=0; k<40 && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2) && qs > (typed ? 0.8 : 1.2); k++){
     qs -= 0.2; as = Math.max(1.1, as - 0.14); set();
   }
 }
@@ -2481,7 +2524,11 @@ function renderDemo(){
     {id:2,subject:'과학',title:'원소 기호',grade:2,author_name:'조승재',
      cards:[{q:'Na',a:'나트륨'},{q:'Cl',a:'염소'},{q:'Ca',a:'칼슘'}]},
     {id:3,subject:'국어',title:'오늘의 고사성어',grade:null,author_name:'박철수',
-     cards:[{q:'각골난망 (刻骨難忘)',a:'남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음'}]}
+     cards:[{q:'각골난망 (刻骨難忘)',a:'남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음'}]},
+    {id:4,subject:'과학',title:'물질의 상태 OX',grade:2,author_name:'조승재',
+     cards:[{t:'ox',q:'물은 100℃에서 끓는다.',a:'O'},{t:'ox',q:'얼음이 녹을 때는 온도가 계속 올라간다.',a:'X'}]},
+    {id:5,subject:'과학',title:'원소 기호 4지선다',grade:2,author_name:'조승재',
+     cards:[{t:'mc',q:'다음 중 원소 기호가 Na인 것은?',c:['칼륨','나트륨','칼슘','염소'],a:'2'}]}
   ];
   buildMemo();
   // 청소당번 (교실 모드일 때만 보임)

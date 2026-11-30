@@ -9,6 +9,7 @@
 <script src="school.js?v=2610123"></script>
 <script src="video.js?v=2608301"></script>
 <script src="mood.js?v=2611091"></script>
+<script src="memo.js?v=2611301"></script>
 <style>
   :root{--bg:#f4f6fb;--card:#fff;--line:#e3e8f3;--txt:#1c2540;--sub:#7d8aa8;
     --accent:#4a72ff;--green:#1eb87f;--red:#ff4d5e;--gold:#f5a623;--purple:#8b6cff;}
@@ -70,14 +71,7 @@
   #posterPick .sep{border-top:1px dashed var(--line);margin:14px 0}
 
   /* 🎬 영상 미리보기 */
-  /* 🧠 암기 카드 미리보기 */
-  .mmprev{margin:-2px 0 12px;font-size:13px}
-  .mmprev .cnt{font-weight:800;color:var(--txt);margin-bottom:6px}
-  .mmprev .cnt.bad{color:#b45309}
-  .mmprev ol{margin:0;padding-left:22px;color:var(--sub);line-height:1.7}
-  .mmprev .q{font-weight:700;color:var(--txt)}
-  .mmprev .a{color:#3b6ef5;font-weight:700}
-  .mmprev .na{color:#94a3b8;font-size:12px}
+  /* 🧠 암기 카드 목록 (입력 칸 모양은 memo.js) */
   .item .cards{font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.5}
   .vprev{margin:-4px 0 12px}
   .vprev .ok{display:flex;gap:12px;align-items:center;background:#f8fafc;border:1px solid var(--line);
@@ -404,7 +398,8 @@
     <div class="card wform">
       <h2>🧠 암기 카드 올리기</h2>
       <div class="hint">교실 전자칠판 공지 칸의 <b>[🧠 암기]</b>에서 한 장씩 보여 주고 저절로 넘어갑니다.
-        앞면이 먼저 나오고 잠시 뒤 답이 나옵니다. 글자가 많은 카드일수록 오래 머뭅니다(6~16초).</div>
+        문제가 먼저 나오고 잠시 뒤 답이 나옵니다. 카드마다 <b>단답 · OX · 4지선다</b> 중에 고를 수 있고,
+        OX·4지선다는 정답이 초록색으로 표시됩니다. 글자가 많은 카드일수록 오래 머뭅니다.</div>
       <div class="row">
         <div class="field"><label>과목</label><input id="mmSubj" list="subjList" placeholder="예: 영어"></div>
         <div class="field" style="flex:2"><label>묶음 이름</label><input id="mmTitle" placeholder="예: Lesson 3 단어"></div>
@@ -414,11 +409,8 @@
         <option>역사</option><option>도덕</option><option>기술·가정</option><option>정보</option><option>한문</option>
         <option>음악</option><option>미술</option><option>체육</option><option>진로</option>
       </datalist>
-      <div class="field"><label>카드 — 한 줄에 한 장 · <b>앞면 = 답</b> (답은 없어도 됩니다)</label>
-        <textarea id="mmCards" rows="8" oninput="previewMemo()"
-          placeholder="photosynthesis = 광합성&#10;Na = 나트륨&#10;각골난망 = 남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음"></textarea></div>
-      <div class="hint">엑셀·한글 표에서 두 칸(앞면·답)을 복사해 붙여 넣어도 됩니다. 「=」가 없는 줄은 그 줄 전체가 한 장이 됩니다.</div>
-      <div id="mmPrev" class="mmprev"></div>
+      <div class="field"><label>카드 — 문제와 답을 따로 쓰고, 종류를 고르세요</label>
+        <div id="mmEditor"></div></div>
       <div class="row">
         <div class="field"><label>대상 학년</label>
           <select id="mmGrade"><option value="">전교</option><option>1</option><option>2</option><option>3</option></select></div>
@@ -643,7 +635,8 @@
     <div class="card wform">
       <h2>🧑‍🎓 학생 도우미 코드</h2>
       <div class="hint">1인1역 학생에게 코드를 주면 학생용 페이지에서 <b>그 반의 🧠 암기 카드 · 🧹 청소당번 · 🙋 1인1역</b>만 고칠 수 있습니다.
-        공지·호출·쪽지·설정·다른 반은 건드릴 수 없고, 고친 학생 이름이 기록에 남습니다. 코드를 10번 틀리면 10분 잠깁니다.</div>
+        호출·쪽지·설정·다른 반은 건드릴 수 없고, 고친 학생 이름이 기록에 남습니다. 코드를 10번 틀리면 10분 잠깁니다.
+        <b>우리 반 공지</b>(반장·1인1역 학생이 올리는 일반 공지)는 처음엔 꺼져 있고, 아래 목록에서 반마다 「공지 허용」을 눌러야 열립니다.</div>
       <div class="row">
         <div class="field"><label>학년</label><select id="scGrade"><option>1</option><option>2</option><option>3</option></select></div>
         <div class="field"><label>반</label><input id="scClass" type="number" min="1" placeholder="예: 3"></div>
@@ -1287,7 +1280,8 @@ async function loadNotices(){
       ${n.body?`<div class="b">${esc(n.body)}</div>`:''}
       <div class="meta">${n.dept?esc(n.dept)+' · ':''}${
         // 공동계정에서는 누가 올린 글인지 눈에 띄게 — 남의 글을 실수로 지우지 않게
-        n.author_name ? (isShared() && n.author_name!==POSTER.name
+        n.by_student ? `<b style="color:#7c5cff">${esc(n.author_name||'학생')}</b> · `       // 학생이 올린 반 공지
+        : n.author_name ? (isShared() && n.author_name!==POSTER.name
           ? `<b style="color:#b45309">${esc(n.author_name)} 선생님</b>`
           : `<b>${esc(n.author_name)}</b>`) + ' · ' : ''
       }${fmtDate(n.created_at)}${exp}${n.link?' · 🔗QR':''}</div></div>
@@ -1529,47 +1523,23 @@ async function loadVideos(){
 
 /* ═══════════════════════════════════════════════════════════════
    🧠 암기 카드 — 공지 칸에서 한 장씩 넘어가는 카드
-   한 줄에 한 장. 「앞면 = 답」, 표에서 붙여 넣으면 「앞면[탭]답」.
-   「=」가 없는 줄은 그 줄 전체가 한 장 (답 없이 그대로 보여 줌).
+   카드마다 문제칸·답칸이 따로 있고, 종류는 단답 · OX · 4지선다 (입력 칸은 memo.js).
+   표에서 한꺼번에 가져오려면 편집기 아래 「📋 여러 장 붙여넣기」.
    ═══════════════════════════════════════════════════════════════ */
 let memoCache = [], editingMemoId = null;
+const memoEd = MemoCards.editor($('mmEditor'), { maxCards:200, maxQ:300, maxA:300, maxC:100 });
 
-function parseMemoCards(text){
-  return (text||'').split(/\r?\n/).map(line=>{
-    let q=line, a='';
-    const tab=line.indexOf('\t');
-    if(tab>=0){ q=line.slice(0,tab); a=line.slice(tab+1).replace(/\t+/g,' '); }
-    else {
-      const eq=line.indexOf('=');                       // 첫 「=」에서 나눔 (답 쪽의 F = ma 같은 식은 그대로)
-      if(eq>0){ q=line.slice(0,eq); a=line.slice(eq+1); }
-    }
-    return { q:q.trim(), a:a.trim() };
-  }).filter(c=>c.q);
-}
-function memoCardsToText(cards){
-  return (cards||[]).map(c => !c.a ? c.q : (c.q.includes('=') ? `${c.q}\t${c.a}` : `${c.q} = ${c.a}`)).join('\n');
-}
-function previewMemo(){
-  const box=$('mmPrev'), cards=parseMemoCards($('mmCards').value);
-  if(!cards.length){ box.innerHTML=''; return; }
-  const over = cards.length>200;
-  const show = cards.slice(0,6).map(c=>`<li><span class="q">${esc(c.q)}</span>${
-    c.a ? ` → <span class="a">${esc(c.a)}</span>` : ' <span class="na">(답 없이 이 줄 그대로)</span>'}</li>`).join('');
-  box.innerHTML = `<div class="cnt${over?' bad':''}">${over
-      ? `⚠️ ${cards.length}장 — 한 묶음은 200장까지입니다. 나눠서 올려 주세요.`
-      : `✅ ${cards.length}장으로 읽었습니다`}</div>
-    <ol>${show}</ol>${cards.length>6?`<div class="na" style="padding-left:22px">… 외 ${cards.length-6}장</div>`:''}`;
-}
 function defaultMemoSubject(){
   if($('mmSubj').value) return;
   const s = isShared() ? (POSTER.subject||'') : (myAdmin?.subject||'');
   if(s) $('mmSubj').value = s;
 }
 async function saveMemo(){
-  const title=$('mmTitle').value.trim(), cards=parseMemoCards($('mmCards').value);
+  const title=$('mmTitle').value.trim();
   if(!title){ toast('묶음 이름을 넣어 주세요'); return; }
-  if(!cards.length){ toast('카드를 한 줄 이상 넣어 주세요'); return; }
-  if(cards.length>200){ toast('한 묶음은 200장까지입니다 — 나눠서 올려 주세요'); return; }
+  const got=memoEd.getCards();                      // 문제칸·정답이 빠진 카드는 여기서 걸러져 빨갛게 표시됩니다
+  if(!got.cards){ toast(got.error); return; }
+  const cards=got.cards;
   if(needPoster()) return;
   $('mmSave').disabled=true;
   const g=$('mmGrade').value, c=$('mmClass').value;
@@ -1602,8 +1572,8 @@ async function saveMemo(){
 }
 function cancelEditMemo(){
   editingMemoId=null;
-  ['mmTitle','mmCards','mmEnd','mmClass'].forEach(id=>$(id).value='');
-  $('mmPrev').innerHTML='';
+  ['mmTitle','mmEnd','mmClass'].forEach(id=>$(id).value='');
+  memoEd.clear();
   $('mmSave').textContent='암기 카드 올리기'; $('mmCancel').style.display='none';
   applyDeviceClass(true); defaultMemoSubject();
 }
@@ -1613,10 +1583,9 @@ function startEditMemo(id){
      && !confirm(`이 카드는 ${d.author_name} 선생님이 올리신 것입니다.\n고쳐도 괜찮을까요?`)) return;
   editingMemoId=id;
   $('mmSubj').value=d.subject||''; $('mmTitle').value=d.title||'';
-  $('mmCards').value=memoCardsToText(d.cards);
+  memoEd.setCards(d.cards);
   $('mmGrade').value=d.grade?String(d.grade):''; $('mmClass').value=d.class_no?String(d.class_no):'';
   $('mmEnd').value=d.end_at||'';
-  previewMemo();
   $('mmSave').textContent='✏️ 수정 저장'; $('mmCancel').style.display='block';
   $('mmTitle').scrollIntoView({behavior:'smooth', block:'center'});
 }
@@ -1639,7 +1608,7 @@ async function loadMemoDecks(){
       ? (isShared() && d.author_name!==POSTER.name
           ? `<b style="color:#b45309">${esc(d.author_name)} 선생님</b> · `
           : `<b>${esc(d.author_name)}</b> · `) : '';
-    const sample = cards.slice(0,3).map(c=>esc(c.q)+(c.a?` → ${esc(c.a)}`:'')).join(' · ');
+    const sample = cards.slice(0,3).map(c=>esc(MemoCards.brief(c))).filter(Boolean).join(' · ');
     return `<div class="item"${ended?' style="opacity:.5"':''}>
       <span class="tag" style="background:#7c5cff">${esc(d.subject||'암기')}</span>
       <div class="main"><div class="t">${esc(d.title)} <span class="meta">${cards.length}장${
@@ -2058,10 +2027,30 @@ async function loadClassCodes(){
   if(error){ box.innerHTML='<div class="empty">학생 도우미가 아직 없습니다 — <b>STUDENT_HELPER.sql</b> 을 한 번 실행해 주세요</div>'; return; }
   scCache = data || [];
   if(!scCache.length){ box.innerHTML='<div class="empty">아직 없습니다</div>'; return; }
-  box.innerHTML = scCache.map(x=>`<div class="item"><span class="tag" style="background:#0ea371">${x.grade}-${x.class_no}</span>
+  // allow_notice 는 SECURE_STUDENT.sql 을 실행한 뒤에만 옵니다 — 없으면 공지 버튼은 숨김
+  box.innerHTML = scCache.map(x=>{
+    const hasNt = typeof x.allow_notice === 'boolean';
+    return `<div class="item"><span class="tag" style="background:#0ea371">${x.grade}-${x.class_no}</span>
     <div class="main"><div class="t">학생 도우미 켜짐${x.locked?' <span style="color:#ef3b46">· 🔒 잠김(틀린 코드 10번)</span>':''}</div>
-    <div class="meta">${x.updated_by?esc(x.updated_by)+' · ':''}${fmtDate(x.updated_at)}</div></div>
-    <button class="del" onclick="clearClassCode(${x.grade},${x.class_no})">끄기</button></div>`).join('');
+    <div class="meta">${x.updated_by?esc(x.updated_by)+' · ':''}${fmtDate(x.updated_at)}${
+      hasNt ? ` · 📣 반 공지 ${x.allow_notice?'<b style="color:#0ea371">허용</b>':'꺼짐'}` : ''}</div></div>
+    ${hasNt ? `<button class="del" style="background:${x.allow_notice?'#eef2fa':'#e8f7f1'};color:${x.allow_notice?'#6c7894':'#0ea371'}"
+      onclick="setClassNotice(${x.grade},${x.class_no},${!x.allow_notice})">${x.allow_notice?'공지 끄기':'공지 허용'}</button>` : ''}
+    <button class="del" onclick="clearClassCode(${x.grade},${x.class_no})">끄기</button></div>`;
+  }).join('');
+}
+/* 이 반 학생이 「우리 반 공지」를 올리게 켜고 끄기 — 기본은 꺼짐 */
+async function setClassNotice(g, c, on){
+  if(on && !confirm(`${g}학년 ${c}반 학생 도우미가 「우리 반 공지」를 올리게 할까요?\n\n· 우리 반 전자칠판에만 나오고, 일반 공지만 올릴 수 있어요\n· 제목 40자·내용 200자, 1~7일 뒤 저절로 사라지고 한 번에 5개까지\n· 올린 학생 이름이 남고, 공지 목록에서 선생님이 지울 수 있어요`)) return;
+  const { data, error } = await sb.rpc('set_class_notice', { p_grade:g, p_class:c, p_on:on });
+  if(error){
+    toast(/function|schema cache|PGRST202/i.test(error.message)
+      ? '아직 준비되지 않았습니다 — SECURE_STUDENT.sql 을 한 번 실행해 주세요' : '실패: '+error.message);
+    return;
+  }
+  if(data!=='on' && data!=='off'){ toast('바꾸지 못했습니다 ('+data+')'); return; }
+  toast(on ? `📣 ${g}-${c} 학생 반 공지를 허용했습니다` : `${g}-${c} 학생 반 공지를 껐습니다`);
+  loadClassCodes();
 }
 
 /* ── 🙋 1인1역 ── */
