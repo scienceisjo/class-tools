@@ -1699,9 +1699,8 @@ function renderMood(state){
 let callData = [];
 function classKey(c){ return `${c.grade??'?'}-${c.class_no??'?'}`; }
 async function loadCalls(){
-  const since = new Date(Date.now()-4*3600*1000).toISOString(); // 최근 4시간 내 활성 호출
-  const { data, error } = await sb.from('calls').select('*').eq('status','active')
-    .gte('created_at', since).order('created_at',{ascending:false});
+  // 표를 직접 읽지 않고 함수로만: 진행 중·4시간 안 호출, 화면에 쓰는 칸만 (CALLS_PRIVATE.sql)
+  const { data, error } = await sb.rpc('calls_board');
   if(error) return;
   callData = data || [];
   buildCallFilter(); renderCalls();
@@ -2426,13 +2425,14 @@ function subscribe(){
     .on('postgres_changes',{event:'*',schema:'public',table:'timetable_changes'}, loadTTC)
     .on('postgres_changes',{event:'*',schema:'public',table:'ddays'}, loadDdays)
     .on('postgres_changes',{event:'*',schema:'public',table:'assessments'}, loadAssessments)
-    .on('postgres_changes',{event:'*',schema:'public',table:'calls'}, loadCalls)
     .on('postgres_changes',{event:'*',schema:'public',table:'lost_items'}, loadLost)
     .on('postgres_changes',{event:'*',schema:'public',table:'cleaning_duties'}, loadCleaning)
     .on('postgres_changes',{event:'*',schema:'public',table:'class_roles'}, loadRoles)
     .on('postgres_changes',{event:'*',schema:'public',table:'class_locations'}, loadLocations)
     .on('postgres_changes',{event:'*',schema:'public',table:'display_config'}, ()=>{loadConfig();})
     .subscribe();
+  // 호출: 표 내용은 실시간으로 받지 않고, DB가 보내는 「바뀜」 신호만 받아 calls_board() 로 다시 불러옴
+  sb.channel('calls-board').on('broadcast',{event:'changed'}, ()=>loadCalls()).subscribe();
 }
 
 /* ── 데모 모드 (?demo=1) : 샘플 데이터로 미리보기. DB/실시간 없이 화면 확인용 ── */

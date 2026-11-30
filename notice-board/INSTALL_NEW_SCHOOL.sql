@@ -742,6 +742,40 @@ GRANT EXECUTE ON FUNCTION mood_days(int, int, int)                TO anon, authe
 -- ▲▲ 마음온도 끝
 
 
+-- ▼▼ 학생 호출: 교실 화면은 표를 직접 읽지 않고 이 함수로만 (CALLS_PRIVATE.sql 과 같음)
+--    진행 중이고 4시간 안인 호출만, 화면에 쓰는 칸만 돌려줌. 학번(student_id)·지난 기록은 안 나감
+CREATE OR REPLACE FUNCTION calls_board()
+RETURNS TABLE (id bigint, grade int, class_no int, student_name text,
+               teacher_name text, location text, reason text, created_at timestamptz)
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public AS $fn$
+  SELECT c.id, c.grade, c.class_no, c.student_name, c.teacher_name, c.location, c.reason, c.created_at
+    FROM calls c
+   WHERE c.status = 'active'
+     AND c.created_at > now() - interval '4 hours'
+   ORDER BY c.created_at DESC
+   LIMIT 100;
+$fn$;
+REVOKE ALL ON FUNCTION calls_board() FROM public;
+GRANT EXECUTE ON FUNCTION calls_board() TO anon, authenticated;
+
+-- 호출이 바뀌면 「바뀜」 신호만 보냄(내용 없음) → 교실 화면이 calls_board() 로 다시 불러옴
+CREATE OR REPLACE FUNCTION calls_ping()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $fn$
+BEGIN
+  BEGIN
+    PERFORM realtime.send('{}'::jsonb, 'changed', 'calls-board', false);
+  EXCEPTION WHEN OTHERS THEN NULL;      -- 신호가 실패해도 호출 저장은 그대로 (화면은 30초마다도 다시 읽음)
+  END;
+  RETURN NULL;
+END
+$fn$;
+REVOKE ALL ON FUNCTION calls_ping() FROM public, anon, authenticated;
+DROP TRIGGER IF EXISTS calls_ping ON calls;
+CREATE TRIGGER calls_ping AFTER INSERT OR UPDATE OR DELETE ON calls
+  FOR EACH STATEMENT EXECUTE FUNCTION calls_ping();
+-- ▲▲ 학생 호출 끝
+
+
 -- ───────────────────────────────────────────────────────────────────
 -- 4. 권한 규칙 (RLS)
 --    읽기: 교실 화면(로그인 없음)이 읽어야 하는 것은 누구나
@@ -778,7 +812,8 @@ BEGIN
   END LOOP;
 
   -- 교실 화면이 읽는 표: 누구나 읽기
-  FOREACH t IN ARRAY ARRAY['notices','schedules','timetable_changes','ddays','assessments','calls',
+  -- (학생 호출 calls 는 뺌: 교실 화면은 calls_board() 함수로만 읽음 — CALLS_PRIVATE.sql)
+  FOREACH t IN ARRAY ARRAY['notices','schedules','timetable_changes','ddays','assessments',
                            'cleaning_duties','lost_items','class_roles','class_locations',
                            'timetables','timetable_sync_log','videos','memo_decks']
   LOOP
@@ -873,7 +908,7 @@ BEGIN
     CREATE PUBLICATION supabase_realtime;
   END IF;
   FOREACH t IN ARRAY ARRAY['notices','schedules','timetable_changes','display_config','ddays','assessments',
-                           'calls','cleaning_duties','lost_items','class_locations','class_roles','messages','videos','memo_decks']
+                           'cleaning_duties','lost_items','class_locations','class_roles','messages','videos','memo_decks']
   LOOP
     BEGIN
       EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE %I', t);

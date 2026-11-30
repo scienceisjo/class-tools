@@ -168,7 +168,8 @@ BEGIN
   END LOOP;
 
   -- 교실 화면이 읽는 표: 누구나 읽기
-  FOREACH t IN ARRAY ARRAY['notices','schedules','timetable_changes','ddays','assessments','calls',
+  -- (학생 호출 calls 는 뺌: 교실 화면은 calls_board() 함수로만 읽음 — CALLS_PRIVATE.sql)
+  FOREACH t IN ARRAY ARRAY['notices','schedules','timetable_changes','ddays','assessments',
                            'cleaning_duties','lost_items','class_roles','class_locations',
                            'timetables','timetable_sync_log','videos']
   LOOP
