@@ -307,8 +307,7 @@ CREATE POLICY "assess_auth_write"  ON assessments FOR ALL
 
 -- calls ------------------------------------------------------------
 ALTER TABLE calls ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "calls_public_read" ON calls;
-CREATE POLICY "calls_public_read" ON calls FOR SELECT USING (true);
+DROP POLICY IF EXISTS "calls_public_read" ON calls;   -- 누구나 읽기 없음: 교실 화면은 calls_board() 함수로만 읽음 (CALLS_PRIVATE.sql)
 DROP POLICY IF EXISTS "calls_auth_write"  ON calls;
 CREATE POLICY "calls_auth_write"  ON calls FOR ALL
   USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
@@ -438,10 +437,7 @@ DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE assessments;
 EXCEPTION WHEN duplicate_object THEN NULL; END$$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE calls;
-EXCEPTION WHEN duplicate_object THEN NULL; END$$;
+-- (calls 는 실시간 목록에 넣지 않음: DB가 보내는 「바뀜」 신호를 씀 — CALLS_PRIVATE.sql)
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE cleaning_duties;
