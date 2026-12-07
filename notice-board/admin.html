@@ -9,6 +9,7 @@
 <script src="school.js?v=2610123"></script>
 <script src="video.js?v=2608301"></script>
 <script src="mood.js?v=2611091"></script>
+<script src="memo.js?v=2611301"></script>
 <style>
   :root{--bg:#f4f6fb;--card:#fff;--line:#e3e8f3;--txt:#1c2540;--sub:#7d8aa8;
     --accent:#4a72ff;--green:#1eb87f;--red:#ff4d5e;--gold:#f5a623;--purple:#8b6cff;}
@@ -70,14 +71,7 @@
   #posterPick .sep{border-top:1px dashed var(--line);margin:14px 0}
 
   /* 🎬 영상 미리보기 */
-  /* 🧠 암기 카드 미리보기 */
-  .mmprev{margin:-2px 0 12px;font-size:13px}
-  .mmprev .cnt{font-weight:800;color:var(--txt);margin-bottom:6px}
-  .mmprev .cnt.bad{color:#b45309}
-  .mmprev ol{margin:0;padding-left:22px;color:var(--sub);line-height:1.7}
-  .mmprev .q{font-weight:700;color:var(--txt)}
-  .mmprev .a{color:#3b6ef5;font-weight:700}
-  .mmprev .na{color:#94a3b8;font-size:12px}
+  /* 🧠 암기 카드 목록 (입력 칸 모양은 memo.js) */
   .item .cards{font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.5}
   .vprev{margin:-4px 0 12px}
   .vprev .ok{display:flex;gap:12px;align-items:center;background:#f8fafc;border:1px solid var(--line);
@@ -347,6 +341,17 @@
       <div class="field"><label>🏫 부서 (선택) — 넣으면 화면에 함께 표시됩니다</label>
         <select id="nDept"><option value="">표시 안 함</option></select></div>
       <div class="field"><label>🔗 링크 URL (선택) — 입력하면 화면에 <b>QR코드</b>가 표시됩니다</label><input id="nLink" type="url" placeholder="예: https://forms.gle/... (신청서·설문)"></div>
+      <div class="field"><label>🖼️ 사진 (선택) — 응원 편지 같은 사진을 올리면 전자칠판에 <b>사진 슬라이드</b>로 나오고, 누르면 크게 볼 수 있습니다</label>
+        <input id="nPhoto" type="file" accept="image/*" onchange="onNoticePhoto()">
+        <div id="nPhotoBox" style="display:none;gap:12px;align-items:center;margin:-4px 0 8px;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:#f8fafc">
+          <img id="nPhotoPrev" alt="" style="width:96px;height:96px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;flex:0 0 auto">
+          <div style="flex:1;min-width:0">
+            <div id="nPhotoInfo" style="font-size:12.5px;color:var(--sub);font-weight:700;margin-bottom:8px;word-break:break-all"></div>
+            <button type="button" class="ghost" style="padding:8px 14px" onclick="clearNoticePhoto()">사진 빼기</button>
+          </div>
+        </div>
+        <div class="hint">JPG·PNG 사진, 큰 사진은 올릴 때 화면에 맞게 자동으로 줄입니다. 반을 지정한 사진은 그 반 전자칠판에만 나오고 복도(중앙) 보드에는 나오지 않습니다. 학생 얼굴이나 성적처럼 개인정보가 담긴 사진은 올리지 마세요.</div>
+      </div>
       <div class="row">
         <div class="field" id="nSubjWrap" style="display:none"><label>교과명 — 이 과목 수업 직전 쉬는 시간에 「⏭ 다음 시간」에도 나옵니다</label><input id="nSubj" placeholder="예: 수학"></div>
         <div class="field"><label>대상 학년</label>
@@ -404,7 +409,8 @@
     <div class="card wform">
       <h2>🧠 암기 카드 올리기</h2>
       <div class="hint">교실 전자칠판 공지 칸의 <b>[🧠 암기]</b>에서 한 장씩 보여 주고 저절로 넘어갑니다.
-        앞면이 먼저 나오고 잠시 뒤 답이 나옵니다. 글자가 많은 카드일수록 오래 머뭅니다(6~16초).</div>
+        문제가 먼저 나오고 잠시 뒤 답이 나옵니다. 카드마다 <b>단답 · OX · 4지선다</b> 중에 고를 수 있고,
+        OX·4지선다는 정답이 초록색으로 표시됩니다. 글자가 많은 카드일수록 오래 머뭅니다.</div>
       <div class="row">
         <div class="field"><label>과목</label><input id="mmSubj" list="subjList" placeholder="예: 영어"></div>
         <div class="field" style="flex:2"><label>묶음 이름</label><input id="mmTitle" placeholder="예: Lesson 3 단어"></div>
@@ -414,11 +420,8 @@
         <option>역사</option><option>도덕</option><option>기술·가정</option><option>정보</option><option>한문</option>
         <option>음악</option><option>미술</option><option>체육</option><option>진로</option>
       </datalist>
-      <div class="field"><label>카드 — 한 줄에 한 장 · <b>앞면 = 답</b> (답은 없어도 됩니다)</label>
-        <textarea id="mmCards" rows="8" oninput="previewMemo()"
-          placeholder="photosynthesis = 광합성&#10;Na = 나트륨&#10;각골난망 = 남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음"></textarea></div>
-      <div class="hint">엑셀·한글 표에서 두 칸(앞면·답)을 복사해 붙여 넣어도 됩니다. 「=」가 없는 줄은 그 줄 전체가 한 장이 됩니다.</div>
-      <div id="mmPrev" class="mmprev"></div>
+      <div class="field"><label>카드 — 문제와 답을 따로 쓰고, 종류를 고르세요</label>
+        <div id="mmEditor"></div></div>
       <div class="row">
         <div class="field"><label>대상 학년</label>
           <select id="mmGrade"><option value="">전교</option><option>1</option><option>2</option><option>3</option></select></div>
@@ -643,7 +646,8 @@
     <div class="card wform">
       <h2>🧑‍🎓 학생 도우미 코드</h2>
       <div class="hint">1인1역 학생에게 코드를 주면 학생용 페이지에서 <b>그 반의 🧠 암기 카드 · 🧹 청소당번 · 🙋 1인1역</b>만 고칠 수 있습니다.
-        공지·호출·쪽지·설정·다른 반은 건드릴 수 없고, 고친 학생 이름이 기록에 남습니다. 코드를 10번 틀리면 10분 잠깁니다.</div>
+        호출·쪽지·설정·다른 반은 건드릴 수 없고, 고친 학생 이름이 기록에 남습니다. 코드를 10번 틀리면 10분 잠깁니다.
+        <b>우리 반 공지</b>(반장·1인1역 학생이 올리는 일반 공지)는 처음엔 꺼져 있고, 아래 목록에서 반마다 「공지 허용」을 눌러야 열립니다.</div>
       <div class="row">
         <div class="field"><label>학년</label><select id="scGrade"><option>1</option><option>2</option><option>3</option></select></div>
         <div class="field"><label>반</label><input id="scClass" type="number" min="1" placeholder="예: 3"></div>
@@ -1208,6 +1212,8 @@ function startEditNotice(id){
   $('nEnd').value   = n.end_at||'';
   $('nDept').value  = n.dept||'';
   $('nPin').checked = !!n.pinned;
+  nPhotoFile = null; nPhotoRemoved = false; nPhotoCur = n.photo_url || null;      // 지금 붙어 있는 사진 (새로 고르지 않으면 그대로)
+  $('nPhoto').value = ''; refreshNoticePhoto();
   $('nSave').textContent = '✏️ 수정 저장';
   $('nCancel').style.display = 'block';
   $('nTitle').scrollIntoView({behavior:'smooth', block:'center'});
@@ -1217,9 +1223,102 @@ function cancelEditNotice(){
   ['nTitle','nBody','nSubj','nEnd','nLink','nClass'].forEach(id=>$(id).value='');
   $('nDept').value = (isShared() ? POSTER.dept : myAdmin?.dept) || '';   // 소속 부서로 되돌림
   $('nPin').checked=false;
+  nPhotoFile = null; nPhotoRemoved = false; nPhotoCur = null;
+  $('nPhoto').value = ''; refreshNoticePhoto();
   $('nSave').textContent='공지 등록';
   $('nCancel').style.display='none';
   applyDeviceClass(true);            // 이 기기의 교실로 다시 맞춰 둡니다
+}
+
+/* ═══ 🖼️ 공지 사진 ═══════════════════════════════════════════════
+   사진은 attachments 보관함의 notice/ 폴더에 올리고, 주소를 notices.photo_url 에 적습니다.
+   (보관함은 다른 앱도 함께 쓰므로 notice/ 아래 파일만 지웁니다)
+   큰 사진은 올리기 전에 긴 변 2000px 의 JPG 로 줄입니다 — 휴대폰 사진(3~10MB)을 그대로 올리면 칠판이 느려져서요.
+   ═════════════════════════════════════════════════════════════ */
+let nPhotoFile = null, nPhotoCur = null, nPhotoRemoved = false, photoColOk = false;
+const PHOTO_MAX_ORIG = 15 * 1024 * 1024;
+function onNoticePhoto(){
+  const f = $('nPhoto').files[0];
+  if(!f){ nPhotoFile = null; refreshNoticePhoto(); return; }
+  if(!/^image\//.test(f.type)){ toast('사진 파일(JPG·PNG)만 올릴 수 있어요'); $('nPhoto').value=''; return; }
+  if(f.size > PHOTO_MAX_ORIG){ toast('사진이 너무 큽니다 (15MB 까지)'); $('nPhoto').value=''; return; }
+  nPhotoFile = f; nPhotoRemoved = false; refreshNoticePhoto();
+}
+function refreshNoticePhoto(){
+  const box = $('nPhotoBox'), img = $('nPhotoPrev'), info = $('nPhotoInfo');
+  if(img._u){ URL.revokeObjectURL(img._u); img._u = null; }
+  if(nPhotoFile){
+    img._u = URL.createObjectURL(nPhotoFile); img.src = img._u;
+    info.textContent = `${nPhotoFile.name} · ${Math.round(nPhotoFile.size/1024)}KB — 저장할 때 화면에 맞게 줄여서 올립니다`;
+    box.style.display = 'flex';
+  } else if(nPhotoCur && !nPhotoRemoved){
+    img.src = nPhotoCur; info.textContent = '지금 올라가 있는 사진 — 다른 사진을 고르면 바뀝니다';
+    box.style.display = 'flex';
+  } else { box.style.display = 'none'; img.removeAttribute('src'); }
+}
+function clearNoticePhoto(){
+  if(nPhotoFile){ nPhotoFile = null; $('nPhoto').value = ''; }     // 새로 고른 것부터 취소 (수정 중이면 원래 사진이 다시 보임)
+  else if(nPhotoCur) nPhotoRemoved = true;
+  refreshNoticePhoto();
+}
+async function loadBitmap(file){
+  if(window.createImageBitmap){
+    try{ return await createImageBitmap(file, { imageOrientation:'from-image' }); }catch(e){ /* 아래 방법으로 */ }
+  }
+  return await new Promise((ok, no)=>{
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = ()=>{ URL.revokeObjectURL(u); ok(im); };
+    im.onerror = ()=>{ URL.revokeObjectURL(u); no(new Error('decode')); };
+    im.src = u;
+  });
+}
+async function prepPhoto(file){                 // → { blob, ext }
+  const bm = await loadBitmap(file);             // 열 수 없는 사진(HEIC 등)은 여기서 오류
+  const w0 = bm.width || bm.naturalWidth, h0 = bm.height || bm.naturalHeight;
+  const k = Math.min(1, 2000 / Math.max(w0, h0));
+  // 이미 작고(600KB 이하) 크기도 넘지 않으면(긴 변 2000px 이하) 그대로 올림
+  if(k === 1 && file.size <= 600*1024 && /^image\/(jpeg|png|webp)$/.test(file.type)){
+    if(bm.close) bm.close();
+    return { blob:file, ext:file.type.split('/')[1].replace('jpeg','jpg') };
+  }
+  const cv = document.createElement('canvas'); cv.width = Math.round(w0*k); cv.height = Math.round(h0*k);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);   // 투명 PNG 가 까맣게 되지 않게
+  cx.drawImage(bm, 0, 0, cv.width, cv.height);
+  if(bm.close) bm.close();
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+  if(!blob) throw new Error('encode');
+  return { blob, ext:'jpg' };
+}
+async function uploadNoticePhoto(file){
+  const { blob, ext } = await prepPhoto(file);
+  const d = new Date(), ym = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}`;
+  const path = `notice/${ym}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+  const { data, error } = await sb.storage.from('attachments')
+    .upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl:'31536000', upsert:false });
+  if(error) throw error;
+  return sb.storage.from('attachments').getPublicUrl(data.path).data.publicUrl;
+}
+function photoErrText(e){
+  const m = String(e?.message || e || '');
+  if(/decode|encode/i.test(m)) return '이 사진은 열 수 없어요. 아이폰 HEIC 사진이면 JPG나 PNG 로 바꿔서 올려 주세요';
+  if(/row-level|policy|permission|not authorized|jwt/i.test(m)) return '사진을 올릴 권한이 없습니다 (다시 로그인해 보세요)';
+  return '사진 올리기 실패: ' + m;
+}
+/* notices.photo_url 칸이 있는지 (NOTICE_PHOTO.sql 실행 전이면 사진을 올리기 전에 알려 줌) */
+async function noticePhotoColumnOk(){
+  if(photoColOk) return true;
+  const { error } = await sb.from('notices').select('photo_url').limit(1);
+  if(!error) photoColOk = true;
+  return photoColOk;
+}
+/* 보관함 파일 지우기 — notice/ 아래 것만, 올린 본인만 지워지며 실패해도 조용히 넘어감 */
+function photoPathOf(url){
+  const m = /\/object\/public\/attachments\/(.+?)(?:\?.*)?$/.exec(url || '');
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function removePhotoFile(url){
+  const p = photoPathOf(url);
+  if(p && p.startsWith('notice/')) sb.storage.from('attachments').remove([p]).then(()=>{}, ()=>{});
 }
 
 async function saveNotice(){
@@ -1235,6 +1334,21 @@ async function saveNotice(){
     link:$('nLink').value.trim()||null,
     pinned:$('nPin').checked, end_at:$('nEnd').value||null,
     author_id:me.id, author_name:posterName() };
+  // 사진: 새로 골랐으면 올리고, 수정 중 「사진 빼기」를 눌렀으면 비움. 아니면 photo_url 은 건드리지 않음
+  //       (사진을 안 붙이는 공지는 NOTICE_PHOTO.sql 을 실행하기 전에도 그대로 등록됩니다)
+  const oldPhoto = nPhotoCur;
+  if(nPhotoFile || nPhotoRemoved){
+    if(!(await noticePhotoColumnOk())){
+      $('nSave').disabled=false;
+      toast('공지에 사진 칸이 아직 없습니다 — NOTICE_PHOTO.sql 을 한 번 실행해 주세요');
+      return;
+    }
+    if(nPhotoFile){
+      toast('사진 올리는 중…');
+      try{ rec.photo_url = await uploadNoticePhoto(nPhotoFile); }
+      catch(e){ console.error(e); $('nSave').disabled=false; toast(photoErrText(e)); return; }
+    } else rec.photo_url = null;
+  }
   let error, rows;
   if(editingNoticeId){
     delete rec.author_id; delete rec.author_name;      // 작성자는 그대로 둔다
@@ -1245,15 +1359,18 @@ async function saveNotice(){
   }
   $('nSave').disabled=false;
   if(error){
+    if(nPhotoFile && rec.photo_url) removePhotoFile(rec.photo_url);        // 공지가 안 들어갔으니 방금 올린 사진도 치움
     toast(/policy|permission|row-level/i.test(error.message)
       ? '수정 권한이 없습니다 (본인 공지 또는 우리 반 공지만 가능)'
       : ((editingNoticeId?'수정':'등록')+' 실패: '+error.message));
     return;
   }
   if(editingNoticeId && (!rows || !rows.length)){
+    if(nPhotoFile && rec.photo_url) removePhotoFile(rec.photo_url);
     toast('수정되지 않았습니다 — 본인 공지이거나 우리 반 공지여야 합니다');
     return;
   }
+  if(editingNoticeId && oldPhoto && 'photo_url' in rec) removePhotoFile(oldPhoto);   // 사진을 바꿨거나 뺐으면 옛 파일 정리
   const wasEdit = !!editingNoticeId;
   cancelEditNotice();
   if(isShared() && POSTER.name && !wasEdit)   // 명단에 이름을 최신으로 남겨둡니다
@@ -1283,11 +1400,13 @@ async function loadNotices(){
     const cat = n.category==='교과'&&n.subject?`교과·${esc(n.subject)}`:n.category;
     const exp = n.end_at?` · ~${n.end_at}`:'';
     return `<div class="item"><span class="tag tag-${n.category}">${esc(cat)}</span>
+      ${n.photo_url?`<img src="${esc(n.photo_url)}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;flex:0 0 auto;background:#fff;border:1px solid var(--line)">`:''}
       <div class="main"><div class="t">${n.pinned?'<span class="pin">📌 </span>':''}${esc(n.title)}${n.grade?` <span class="meta">[${n.grade}학년${n.class_no?' '+n.class_no+'반':''}]</span>`:''}</div>
       ${n.body?`<div class="b">${esc(n.body)}</div>`:''}
       <div class="meta">${n.dept?esc(n.dept)+' · ':''}${
         // 공동계정에서는 누가 올린 글인지 눈에 띄게 — 남의 글을 실수로 지우지 않게
-        n.author_name ? (isShared() && n.author_name!==POSTER.name
+        n.by_student ? `<b style="color:#7c5cff">${esc(n.author_name||'학생')}</b> · `       // 학생이 올린 반 공지
+        : n.author_name ? (isShared() && n.author_name!==POSTER.name
           ? `<b style="color:#b45309">${esc(n.author_name)} 선생님</b>`
           : `<b>${esc(n.author_name)}</b>`) + ' · ' : ''
       }${fmtDate(n.created_at)}${exp}${n.link?' · 🔗QR':''}</div></div>
@@ -1529,47 +1648,23 @@ async function loadVideos(){
 
 /* ═══════════════════════════════════════════════════════════════
    🧠 암기 카드 — 공지 칸에서 한 장씩 넘어가는 카드
-   한 줄에 한 장. 「앞면 = 답」, 표에서 붙여 넣으면 「앞면[탭]답」.
-   「=」가 없는 줄은 그 줄 전체가 한 장 (답 없이 그대로 보여 줌).
+   카드마다 문제칸·답칸이 따로 있고, 종류는 단답 · OX · 4지선다 (입력 칸은 memo.js).
+   표에서 한꺼번에 가져오려면 편집기 아래 「📋 여러 장 붙여넣기」.
    ═══════════════════════════════════════════════════════════════ */
 let memoCache = [], editingMemoId = null;
+const memoEd = MemoCards.editor($('mmEditor'), { maxCards:200, maxQ:300, maxA:300, maxC:100 });
 
-function parseMemoCards(text){
-  return (text||'').split(/\r?\n/).map(line=>{
-    let q=line, a='';
-    const tab=line.indexOf('\t');
-    if(tab>=0){ q=line.slice(0,tab); a=line.slice(tab+1).replace(/\t+/g,' '); }
-    else {
-      const eq=line.indexOf('=');                       // 첫 「=」에서 나눔 (답 쪽의 F = ma 같은 식은 그대로)
-      if(eq>0){ q=line.slice(0,eq); a=line.slice(eq+1); }
-    }
-    return { q:q.trim(), a:a.trim() };
-  }).filter(c=>c.q);
-}
-function memoCardsToText(cards){
-  return (cards||[]).map(c => !c.a ? c.q : (c.q.includes('=') ? `${c.q}\t${c.a}` : `${c.q} = ${c.a}`)).join('\n');
-}
-function previewMemo(){
-  const box=$('mmPrev'), cards=parseMemoCards($('mmCards').value);
-  if(!cards.length){ box.innerHTML=''; return; }
-  const over = cards.length>200;
-  const show = cards.slice(0,6).map(c=>`<li><span class="q">${esc(c.q)}</span>${
-    c.a ? ` → <span class="a">${esc(c.a)}</span>` : ' <span class="na">(답 없이 이 줄 그대로)</span>'}</li>`).join('');
-  box.innerHTML = `<div class="cnt${over?' bad':''}">${over
-      ? `⚠️ ${cards.length}장 — 한 묶음은 200장까지입니다. 나눠서 올려 주세요.`
-      : `✅ ${cards.length}장으로 읽었습니다`}</div>
-    <ol>${show}</ol>${cards.length>6?`<div class="na" style="padding-left:22px">… 외 ${cards.length-6}장</div>`:''}`;
-}
 function defaultMemoSubject(){
   if($('mmSubj').value) return;
   const s = isShared() ? (POSTER.subject||'') : (myAdmin?.subject||'');
   if(s) $('mmSubj').value = s;
 }
 async function saveMemo(){
-  const title=$('mmTitle').value.trim(), cards=parseMemoCards($('mmCards').value);
+  const title=$('mmTitle').value.trim();
   if(!title){ toast('묶음 이름을 넣어 주세요'); return; }
-  if(!cards.length){ toast('카드를 한 줄 이상 넣어 주세요'); return; }
-  if(cards.length>200){ toast('한 묶음은 200장까지입니다 — 나눠서 올려 주세요'); return; }
+  const got=memoEd.getCards();                      // 문제칸·정답이 빠진 카드는 여기서 걸러져 빨갛게 표시됩니다
+  if(!got.cards){ toast(got.error); return; }
+  const cards=got.cards;
   if(needPoster()) return;
   $('mmSave').disabled=true;
   const g=$('mmGrade').value, c=$('mmClass').value;
@@ -1602,8 +1697,8 @@ async function saveMemo(){
 }
 function cancelEditMemo(){
   editingMemoId=null;
-  ['mmTitle','mmCards','mmEnd','mmClass'].forEach(id=>$(id).value='');
-  $('mmPrev').innerHTML='';
+  ['mmTitle','mmEnd','mmClass'].forEach(id=>$(id).value='');
+  memoEd.clear();
   $('mmSave').textContent='암기 카드 올리기'; $('mmCancel').style.display='none';
   applyDeviceClass(true); defaultMemoSubject();
 }
@@ -1613,10 +1708,9 @@ function startEditMemo(id){
      && !confirm(`이 카드는 ${d.author_name} 선생님이 올리신 것입니다.\n고쳐도 괜찮을까요?`)) return;
   editingMemoId=id;
   $('mmSubj').value=d.subject||''; $('mmTitle').value=d.title||'';
-  $('mmCards').value=memoCardsToText(d.cards);
+  memoEd.setCards(d.cards);
   $('mmGrade').value=d.grade?String(d.grade):''; $('mmClass').value=d.class_no?String(d.class_no):'';
   $('mmEnd').value=d.end_at||'';
-  previewMemo();
   $('mmSave').textContent='✏️ 수정 저장'; $('mmCancel').style.display='block';
   $('mmTitle').scrollIntoView({behavior:'smooth', block:'center'});
 }
@@ -1639,7 +1733,7 @@ async function loadMemoDecks(){
       ? (isShared() && d.author_name!==POSTER.name
           ? `<b style="color:#b45309">${esc(d.author_name)} 선생님</b> · `
           : `<b>${esc(d.author_name)}</b> · `) : '';
-    const sample = cards.slice(0,3).map(c=>esc(c.q)+(c.a?` → ${esc(c.a)}`:'')).join(' · ');
+    const sample = cards.slice(0,3).map(c=>esc(MemoCards.brief(c))).filter(Boolean).join(' · ');
     return `<div class="item"${ended?' style="opacity:.5"':''}>
       <span class="tag" style="background:#7c5cff">${esc(d.subject||'암기')}</span>
       <div class="main"><div class="t">${esc(d.title)} <span class="meta">${cards.length}장${
@@ -2058,10 +2152,30 @@ async function loadClassCodes(){
   if(error){ box.innerHTML='<div class="empty">학생 도우미가 아직 없습니다 — <b>STUDENT_HELPER.sql</b> 을 한 번 실행해 주세요</div>'; return; }
   scCache = data || [];
   if(!scCache.length){ box.innerHTML='<div class="empty">아직 없습니다</div>'; return; }
-  box.innerHTML = scCache.map(x=>`<div class="item"><span class="tag" style="background:#0ea371">${x.grade}-${x.class_no}</span>
+  // allow_notice 는 SECURE_STUDENT.sql 을 실행한 뒤에만 옵니다 — 없으면 공지 버튼은 숨김
+  box.innerHTML = scCache.map(x=>{
+    const hasNt = typeof x.allow_notice === 'boolean';
+    return `<div class="item"><span class="tag" style="background:#0ea371">${x.grade}-${x.class_no}</span>
     <div class="main"><div class="t">학생 도우미 켜짐${x.locked?' <span style="color:#ef3b46">· 🔒 잠김(틀린 코드 10번)</span>':''}</div>
-    <div class="meta">${x.updated_by?esc(x.updated_by)+' · ':''}${fmtDate(x.updated_at)}</div></div>
-    <button class="del" onclick="clearClassCode(${x.grade},${x.class_no})">끄기</button></div>`).join('');
+    <div class="meta">${x.updated_by?esc(x.updated_by)+' · ':''}${fmtDate(x.updated_at)}${
+      hasNt ? ` · 📣 반 공지 ${x.allow_notice?'<b style="color:#0ea371">허용</b>':'꺼짐'}` : ''}</div></div>
+    ${hasNt ? `<button class="del" style="background:${x.allow_notice?'#eef2fa':'#e8f7f1'};color:${x.allow_notice?'#6c7894':'#0ea371'}"
+      onclick="setClassNotice(${x.grade},${x.class_no},${!x.allow_notice})">${x.allow_notice?'공지 끄기':'공지 허용'}</button>` : ''}
+    <button class="del" onclick="clearClassCode(${x.grade},${x.class_no})">끄기</button></div>`;
+  }).join('');
+}
+/* 이 반 학생이 「우리 반 공지」를 올리게 켜고 끄기 — 기본은 꺼짐 */
+async function setClassNotice(g, c, on){
+  if(on && !confirm(`${g}학년 ${c}반 학생 도우미가 「우리 반 공지」를 올리게 할까요?\n\n· 우리 반 전자칠판에만 나오고, 일반 공지만 올릴 수 있어요\n· 제목 40자·내용 200자, 1~7일 뒤 저절로 사라지고 한 번에 5개까지\n· 올린 학생 이름이 남고, 공지 목록에서 선생님이 지울 수 있어요`)) return;
+  const { data, error } = await sb.rpc('set_class_notice', { p_grade:g, p_class:c, p_on:on });
+  if(error){
+    toast(/function|schema cache|PGRST202/i.test(error.message)
+      ? '아직 준비되지 않았습니다 — SECURE_STUDENT.sql 을 한 번 실행해 주세요' : '실패: '+error.message);
+    return;
+  }
+  if(data!=='on' && data!=='off'){ toast('바꾸지 못했습니다 ('+data+')'); return; }
+  toast(on ? `📣 ${g}-${c} 학생 반 공지를 허용했습니다` : `${g}-${c} 학생 반 공지를 껐습니다`);
+  loadClassCodes();
 }
 
 /* ── 🙋 1인1역 ── */
@@ -2298,6 +2412,10 @@ async function del(table,id,reload,summary){
   if(!data || !data.length){
     toast('삭제되지 않았습니다 — 본인이 올린 항목만 지울 수 있어요');
     return;
+  }
+  if(table==='notices'){                       // 공지에 붙은 사진 파일도 함께 정리 (notice/ 아래 것만)
+    const gone=(noticeCache||[]).find(x=>x.id===id);
+    if(gone?.photo_url) removePhotoFile(gone.photo_url);
   }
   // 누가 무엇을 지웠는지 기록
   sb.from('audit_log').insert({ table_name:table, action:'delete', row_id:id,

@@ -7,6 +7,7 @@
 <link rel="icon" href="logo.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="school.js?v=2610123"></script>
+<script src="memo.js?v=2611301"></script>
 <style>
   :root{--bg:#f4f7fc;--card:#fff;--line:#e3e8f4;--txt:#1d2742;--sub:#6c7894;
     --accent:#3b6ef5;--green:#0ea371;--warn:#d97706;--red:#ef3b46;--purple:#7c5cff}
@@ -37,19 +38,14 @@
   .who{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;font-size:14px;color:var(--sub);margin-top:6px}
   .who b{color:var(--txt)}
   .tabs{display:flex;gap:6px;margin-bottom:14px}
-  .tab{flex:1;padding:11px 6px;border:1.5px solid var(--line);border-radius:12px;background:#fff;
-    font-size:14px;font-weight:800;color:var(--sub);cursor:pointer;font-family:inherit}
+  .tab{flex:1;min-width:0;padding:11px 2px;border:1.5px solid var(--line);border-radius:12px;background:#fff;
+    font-size:13px;font-weight:800;color:var(--sub);cursor:pointer;font-family:inherit}
   .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   .panel{display:none}.panel.on{display:block}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
   .chip{padding:7px 12px;border:1.5px solid var(--line);border-radius:99px;font-size:13px;font-weight:700;
     color:var(--sub);background:#fff;cursor:pointer;font-family:inherit}
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .prev{font-size:13px;margin:-4px 0 12px}
-  .prev .cnt{font-weight:800;margin-bottom:4px}.prev .cnt.bad{color:var(--warn)}
-  .prev ol{padding-left:22px;color:var(--sub);line-height:1.7}
-  .prev .q{font-weight:700;color:var(--txt)}.prev .a{color:var(--accent);font-weight:700}
-  .prev .na{color:#94a3b8;font-size:12px}
   .item{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
   .item:last-child{border-bottom:none}
   .item .tag{flex:0 0 auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;color:#fff;background:var(--purple);margin-top:2px}
@@ -103,9 +99,10 @@
   <!-- 들어간 뒤 -->
   <div id="app" style="display:none">
     <div class="tabs">
-      <button class="tab on" data-p="memo" onclick="tab('memo')">🧠 암기 카드</button>
+      <button class="tab on" data-p="memo" onclick="tab('memo')">🧠 암기</button>
       <button class="tab" data-p="clean" onclick="tab('clean')">🧹 청소당번</button>
       <button class="tab" data-p="role" onclick="tab('role')">🙋 1인1역</button>
+      <button class="tab" data-p="notice" id="tabNotice" onclick="tab('notice')" style="display:none">📣 공지</button>
     </div>
 
     <!-- 🧠 암기 카드 -->
@@ -120,9 +117,8 @@
           <option>국어</option><option>영어</option><option>수학</option><option>과학</option><option>사회</option>
           <option>역사</option><option>도덕</option><option>기술·가정</option><option>정보</option><option>한문</option>
         </datalist>
-        <div class="field"><label>카드 — 한 줄에 한 장, <b>앞면 = 답</b></label>
-          <textarea id="mmCards" oninput="previewMemo()" placeholder="photosynthesis = 광합성&#10;Na = 나트륨&#10;답 없이 한 줄만 써도 돼요"></textarea></div>
-        <div id="mmPrev" class="prev"></div>
+        <div class="field"><label>카드 — 문제와 답을 따로 쓰고 종류를 골라요</label>
+          <div id="mmEditor"></div></div>
         <div class="field"><label>언제까지 보여 줄까요</label>
           <div class="chips" id="endChips">
             <button class="chip" data-d="6" onclick="pickEnd(6)">1주일</button>
@@ -132,7 +128,7 @@
         <button class="btn" id="mmSave" onclick="saveMemo()">암기 카드 올리기</button>
         <button class="ghost" id="mmCancel" style="width:100%;margin-top:8px;display:none" onclick="cancelEdit()">✕ 고치기 그만두기</button>
         <div class="note">📌 우리 반 전자칠판 공지 칸의 <b>[🧠 암기]</b>에 한 장씩 나와요. 내 이름도 함께 나와요.<br>
-          📌 한 줄은 120자, 한 묶음은 100장까지예요.</div>
+          📌 문제는 120자, 답은 200자, 4지선다 보기는 60자까지예요. 한 묶음은 100장까지예요.</div>
       </div>
       <div class="card"><h2>우리 반 화면에 나오는 암기 카드</h2><div id="memoList"><div class="empty">불러오는 중…</div></div></div>
     </div>
@@ -168,6 +164,28 @@
       </div>
     </div>
 
+    <!-- 📣 우리 반 공지 — 선생님이 이 반에 켜 둔 경우에만 탭이 보여요 -->
+    <div class="panel" id="p-notice">
+      <div class="card">
+        <h2>📣 우리 반 공지 올리기</h2>
+        <div class="field"><label>제목</label>
+          <input id="ntTitle" maxlength="40" placeholder="예: 내일 체육복 입고 오기" autocomplete="off"></div>
+        <div class="field"><label>내용 (없어도 돼요)</label>
+          <textarea id="ntBody" maxlength="200" style="min-height:90px" placeholder="예: 3교시 체육이 운동장에서 있어요"></textarea></div>
+        <div class="field"><label>언제까지 보여 줄까요</label>
+          <div class="chips" id="ntDaysChips">
+            <button class="chip" data-d="1" onclick="pickNtDays(1)">오늘 하루</button>
+            <button class="chip on" data-d="3" onclick="pickNtDays(3)">3일</button>
+            <button class="chip" data-d="7" onclick="pickNtDays(7)">일주일</button>
+          </div></div>
+        <button class="btn" id="ntSave" onclick="postNotice()">공지 올리기</button>
+        <div class="note">📌 우리 반 전자칠판에만 나오고, 내 이름도 함께 나와요. 선생님이 지울 수도 있어요.<br>
+          📌 전화번호·주소 같은 개인 정보와 친구를 놀리는 말은 쓰지 마세요.<br>
+          📌 제목은 40자, 내용은 200자까지예요. 우리 반 학생 공지는 한 번에 5개까지 올릴 수 있어요.</div>
+      </div>
+      <div class="card"><h2>우리 반 화면에 나오는 학생 공지</h2><div id="ntList"><div class="empty">불러오는 중…</div></div></div>
+    </div>
+
     <button class="ghost" style="width:100%" onclick="logout()">나가기</button>
   </div>
 
@@ -197,7 +215,13 @@ const ERR = {
   bad:'코드가 맞지 않아요.', locked:'코드를 여러 번 틀려서 10분 동안 잠겼어요. 조금 뒤에 다시 해 주세요.',
   none:'우리 반은 학생 도우미가 꺼져 있어요. 담임 선생님께 여쭤보세요.',
   name:'이름을 20자 안으로 써 주세요.', title:'묶음 이름을 60자 안으로 써 주세요.',
-  cards:'카드를 한 줄 이상, 100장까지 넣어 주세요.', card_len:'카드 한 줄은 120자, 답은 200자까지예요.',
+  cards:'카드를 한 장 이상, 100장까지 넣어 주세요.', card_len:'문제는 120자, 답은 200자, 4지선다 보기는 60자까지예요.',
+  card_type:'카드 종류와 정답을 확인해 주세요. (OX는 O/X 중 하나, 4지선다는 보기 4개와 정답 번호)',
+  need_sql:'OX·4지선다를 올리려면 선생님이 한 번 준비해야 해요. 선생님께 알려 주세요. (단답은 지금도 올릴 수 있어요)',
+  no_notice:'우리 반은 공지 쓰기가 꺼져 있어요. 선생님께 여쭤보세요.',
+  title_notice:'제목을 40자 안으로 써 주세요.', body:'내용은 200자까지예요.', days:'며칠 보여 줄지 다시 골라 주세요.',
+  too_many_notice:'우리 반 학생 공지가 5개예요. 지난 공지를 먼저 내려 주세요.',
+  need_sql_notice:'공지 쓰기는 선생님이 한 번 준비해야 해요. 선생님께 알려 주세요.',
   end:'보여 줄 날짜가 너무 멀어요.', too_many:'우리 반 학생 암기 카드가 15묶음이 넘었어요. 오래된 것을 먼저 지워 주세요.',
   not_yours:'선생님이 올린 것은 고치거나 지울 수 없어요.', rows:'줄이 너무 많아요.', row_len:'한 칸에 너무 긴 글이 있어요.',
   not_ready:'학생 도우미가 아직 준비되지 않았어요. 선생님께 알려 주세요.'
@@ -229,7 +253,7 @@ async function login(){
   const r = await call('student_login', { p_grade:g, p_class:c, p_code:code });
   $('lgBtn').disabled=false;
   if(!r.ok){ e.textContent = errText(r.err); e.classList.add('show'); return; }
-  ME = { g, c, name, code };
+  ME = { g, c, name, code, notice:!!r.notice };      // notice: 선생님이 이 반에 공지 쓰기를 켰는지
   try{ sessionStorage.setItem(LS_ME, JSON.stringify(ME)); }catch(err){}
   enter();
 }
@@ -243,7 +267,10 @@ function enter(){
   $('login').style.display='none'; $('app').style.display='block';
   $('who').style.display='flex';
   $('who').innerHTML = `<b>${ME.g}학년 ${ME.c}반</b> · ${esc(ME.name)}`;
+  $('tabNotice').style.display = ME.notice ? '' : 'none';     // 공지 탭은 켜 둔 반에서만
+  tab('memo');
   loadMemo(); loadClean(); loadRoles();
+  if(ME.notice) loadNotices();
 }
 function tab(p){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.p===p));
@@ -252,26 +279,8 @@ function tab(p){
 
 /* ═══ 🧠 암기 카드 ═══ */
 let memoCache=[], editingId=null, endDays=13;
-function parseMemoCards(text){
-  return (text||'').split(/\r?\n/).map(line=>{
-    let q=line, a='';
-    const tab=line.indexOf('\t');
-    if(tab>=0){ q=line.slice(0,tab); a=line.slice(tab+1).replace(/\t+/g,' '); }
-    else { const eq=line.indexOf('='); if(eq>0){ q=line.slice(0,eq); a=line.slice(eq+1); } }
-    return { q:q.trim(), a:a.trim() };
-  }).filter(c=>c.q);
-}
-function cardsToText(cards){
-  return (cards||[]).map(c => !c.a ? c.q : (c.q.includes('=') ? `${c.q}\t${c.a}` : `${c.q} = ${c.a}`)).join('\n');
-}
-function previewMemo(){
-  const box=$('mmPrev'), cards=parseMemoCards($('mmCards').value);
-  if(!cards.length){ box.innerHTML=''; return; }
-  const over = cards.length>100 || cards.some(c=>c.q.length>120 || c.a.length>200);
-  box.innerHTML = `<div class="cnt${over?' bad':''}">${over ? '⚠️ 100장까지, 한 줄은 120자까지예요' : `✅ ${cards.length}장으로 읽었어요`}</div>
-    <ol>${cards.slice(0,5).map(c=>`<li><span class="q">${esc(c.q)}</span>${c.a?` → <span class="a">${esc(c.a)}</span>`:' <span class="na">(답 없이 이 줄 그대로)</span>'}</li>`).join('')}</ol>
-    ${cards.length>5?`<div class="na" style="padding-left:22px">… 외 ${cards.length-5}장</div>`:''}`;
-}
+/* 입력 칸 모양은 memo.js — 서버가 확인하는 길이(문제 120 · 답 200 · 보기 60 · 100장)와 같게 맞춰 둡니다 */
+const memoEd = MemoCards.editor($('mmEditor'), { maxCards:100, maxQ:120, maxA:200, maxC:60 });
 function pickEnd(d){ endDays=d; document.querySelectorAll('#endChips .chip').forEach(c=>c.classList.toggle('on', Number(c.dataset.d)===d)); }
 function endDate(){ const d=new Date(); d.setDate(d.getDate()+endDays);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
@@ -288,19 +297,27 @@ async function loadMemo(){
     const mine = d.by_student && d.grade===ME.g && d.class_no===ME.c;
     return `<div class="item"><span class="tag">${esc(d.subject||'암기')}</span>
       <div class="main"><div class="t">${esc(d.title)}</div>
-        <div class="cards">${cards.slice(0,3).map(c=>esc(c.q)+(c.a?` → ${esc(c.a)}`:'')).join(' · ')}</div>
+        <div class="cards">${cards.slice(0,3).map(c=>esc(MemoCards.brief(c))).filter(Boolean).join(' · ')}</div>
         <div class="meta">${cards.length}장 · ${esc(d.author_name||'')}${d.by_student?'':' 선생님'}${d.end_at?` · ~${d.end_at}`:''}</div></div>
       ${mine ? `<div class="acts"><button class="edit" onclick="startEdit(${d.id})">고치기</button><button class="del" onclick="delMemo(${d.id})">지우기</button></div>`
              : `<span class="lock">🔒 선생님 카드</span>`}</div>`;
   }).join('');
 }
 async function saveMemo(){
-  const title=$('mmTitle').value.trim(), cards=parseMemoCards($('mmCards').value);
+  const title=$('mmTitle').value.trim();
   if(!title){ toast('묶음 이름을 써 주세요'); return; }
-  if(!cards.length){ toast('카드를 한 줄 이상 써 주세요'); return; }
+  const got=memoEd.getCards();                      // 문제칸·정답이 빠진 카드는 여기서 걸러져 빨갛게 표시돼요
+  if(!got.cards){ toast(got.error); return; }
+  const cards=got.cards;
+  const args={ ...base(), p_name:ME.name, p_id:editingId,
+    p_subject:$('mmSubj').value.trim(), p_title:title, p_cards:cards, p_end:endDate() };
   $('mmSave').disabled=true;
-  const r = await call('student_save_memo', { ...base(), p_name:ME.name, p_id:editingId,
-    p_subject:$('mmSubj').value.trim(), p_title:title, p_cards:cards, p_end:endDate() });
+  let r = await call('student_save_memo_v2', args);
+  if(!r.ok && r.err==='not_ready'){
+    // 서버에 새 함수가 아직 없는 경우(MEMO_CARD_TYPES.sql 실행 전).
+    // 예전 함수는 OX·4지선다 정보를 지우고 저장하므로, 단답만 있을 때만 예전 방식으로 올려요.
+    r = cards.some(c=>c.t) ? { ok:false, err:'need_sql' } : await call('student_save_memo', args);
+  }
   $('mmSave').disabled=false;
   if(!r.ok){ handleFail(r); return; }
   const was=!!editingId; cancelEdit();
@@ -310,13 +327,12 @@ async function saveMemo(){
 function startEdit(id){
   const d=memoCache.find(x=>x.id===id); if(!d) return;
   editingId=id;
-  $('mmSubj').value=d.subject||''; $('mmTitle').value=d.title||''; $('mmCards').value=cardsToText(d.cards);
-  previewMemo();
+  $('mmSubj').value=d.subject||''; $('mmTitle').value=d.title||''; memoEd.setCards(d.cards);
   $('mmHead').textContent='✏️ 암기 카드 고치기'; $('mmSave').textContent='고친 내용 저장'; $('mmCancel').style.display='block';
   $('mmTitle').scrollIntoView({behavior:'smooth', block:'center'});
 }
 function cancelEdit(){
-  editingId=null; $('mmTitle').value=''; $('mmCards').value=''; $('mmPrev').innerHTML='';
+  editingId=null; $('mmTitle').value=''; memoEd.clear();
   $('mmHead').textContent='🧠 암기 카드 만들기'; $('mmSave').textContent='암기 카드 올리기'; $('mmCancel').style.display='none';
 }
 async function delMemo(id){
@@ -325,6 +341,48 @@ async function delMemo(id){
   const r = await call('student_delete_memo', { ...base(), p_name:ME.name, p_id:id });
   if(!r.ok){ handleFail(r); return; }
   toast('🗑️ 지웠어요'); if(editingId===id) cancelEdit(); loadMemo();
+}
+
+/* ═══ 📣 우리 반 공지 ═══ */
+let ntCache=[], ntDays=3;
+function pickNtDays(d){ ntDays=d; document.querySelectorAll('#ntDaysChips .chip').forEach(c=>c.classList.toggle('on', Number(c.dataset.d)===d)); }
+async function loadNotices(){
+  const box=$('ntList');
+  const { data, error } = await sb.from('notices').select('*').eq('grade',ME.g).eq('class_no',ME.c).eq('by_student',true)
+    .order('created_at',{ascending:false});
+  if(error){ box.innerHTML='<div class="empty">공지를 불러오지 못했어요.</div>'; return; }
+  const now=new Date(), today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  ntCache = (data||[]).filter(n => !n.end_at || n.end_at>=today);
+  if(!ntCache.length){ box.innerHTML='<div class="empty">지금 올라가 있는 학생 공지가 없어요.</div>'; return; }
+  box.innerHTML = ntCache.map(n=>`<div class="item"><span class="tag" style="background:var(--warn)">공지</span>
+    <div class="main"><div class="t">${esc(n.title)}</div>
+      ${n.body?`<div class="cards">${esc(n.body)}</div>`:''}
+      <div class="meta">${esc(n.author_name||'')}${n.end_at?` · ~${n.end_at}`:''}</div></div>
+    <div class="acts"><button class="del" onclick="delNotice(${n.id})">내리기</button></div></div>`).join('');
+}
+async function postNotice(){
+  const title=$('ntTitle').value.trim(), body=$('ntBody').value.trim();
+  if(!title){ toast('제목을 써 주세요'); return; }
+  $('ntSave').disabled=true;
+  const r = await call('student_post_notice', { ...base(), p_name:ME.name, p_title:title, p_body:body, p_days:ntDays });
+  $('ntSave').disabled=false;
+  if(!r.ok){
+    if(r.err==='not_ready'){ toast(ERR.need_sql_notice); return; }
+    if(r.err==='no_notice'){          // 그새 선생님이 껐으면 탭을 거둠
+      ME.notice=false; try{ sessionStorage.setItem(LS_ME, JSON.stringify(ME)); }catch(e){}
+      $('tabNotice').style.display='none'; tab('memo');
+    }
+    handleFail(r); return;
+  }
+  $('ntTitle').value=''; $('ntBody').value='';
+  toast('📣 올렸어요! 우리 반 화면에 나와요'); loadNotices();
+}
+async function delNotice(id){
+  const n=ntCache.find(x=>x.id===id);
+  if(!confirm(`「${n?.title||''}」 공지를 내릴까요?`)) return;
+  const r = await call('student_delete_notice', { ...base(), p_name:ME.name, p_id:id });
+  if(!r.ok){ handleFail(r); return; }
+  toast('🗑️ 내렸어요'); loadNotices();
 }
 
 /* ═══ 🧹 청소당번 ═══ */

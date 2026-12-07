@@ -9,6 +9,7 @@
 <script src="school.js?v=2610123"></script>
 <script src="video.js?v=2608301"></script>
 <script src="mood.js?v=2611091"></script>
+<script src="memo.js?v=2611301"></script>
 <style>
   :root{
     --bg:#f4f7fc; --panel:#ffffff; --panel2:#eef2fa; --line:#e3e8f4;
@@ -173,6 +174,23 @@
   .slide.compact .nbody{display:none}
   .slide.compact .ntitle{font-size:1.25rem}
   .slide.compact .nitem{padding:.35rem .8rem}
+  /* 🖼️ 사진 공지 — 슬라이드 한 장에 사진 한 장. 사진을 누르면 전체 화면으로 크게 (#photoBox) */
+  .slide.photo{display:flex}
+  .slide.photo .pitem{flex:1 1 auto;gap:1rem;padding:.4rem .8rem .4rem .4rem;cursor:zoom-in}
+  .slide.photo.active .pitem{pointer-events:auto}          /* .slide 는 pointer-events:none 이라 켜진 슬라이드만 눌리게 */
+  .pitem .pimg{flex:0 0 auto;height:100%;max-width:55%;display:flex;align-items:center;justify-content:center;
+    background:#fff;border-radius:.5rem;overflow:hidden}
+  .pitem .pimg img{height:100%;width:auto;max-width:100%;object-fit:contain;display:block}
+  .pitem.broken .pimg{display:none}                         /* 사진을 못 불러오면 글만 */
+  .slide.photo .ntitle{font-size:1.8rem}
+  .slide.photo .nbody{font-size:1.2rem;-webkit-line-clamp:3}
+  .pitem .phint{margin-top:.35rem;font-size:1rem;font-weight:700;color:var(--accent)}
+  #photoBox{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:.8rem;padding:1.2rem;background:rgba(10,16,30,.94);cursor:zoom-out}
+  #photoBox.show{display:flex}
+  #photoBox img{width:96vw;height:calc(100vh - 6.5rem);object-fit:contain}      /* 작은 사진도 화면에 맞게 키워서 */
+  #photoBox .pbcap{color:#fff;font-size:1.5rem;font-weight:800;text-align:center}
+  #photoBox .pbx{color:#cbd5e1;font-size:1.05rem;font-weight:700}
   .cat-lost{background:rgba(245,158,11,.18);color:#b45309}
   .slide .cat{display:inline-flex;align-self:flex-start;align-items:center;gap:.4rem;
     font-size:1.2rem;font-weight:800;padding:.25rem 1rem;border-radius:99px;margin-bottom:.9rem}
@@ -422,6 +440,22 @@
     word-break:keep-all;overflow-wrap:anywhere;transition:opacity .5s}
   .mcard .ma.hide{opacity:0}
   .mcard .mline{width:28%;height:3px;border-radius:3px;background:var(--line);flex:0 0 auto}
+  /* OX · 4지선다 — 문제 아래에 보기를 먼저 보여 주고, 답이 나올 때 정답 칸만 초록(✓)으로 남깁니다.
+     칸이 넓고 낮아서(전자칠판 1080p 에서 약 1235×173) 정답 줄은 따로 두지 않습니다. 글자 크기는 fitMemo 가 정함 */
+  .mcard .mopts{display:none;width:100%;gap:.5em;justify-content:center;flex:0 0 auto}
+  .mcard .mopts.ox{display:flex}
+  .mcard .mopts.mc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:left}   /* 보기가 길면 JS 가 2칸으로 */
+  .mopts .mopt{background:var(--panel);border:.1em solid var(--line);border-radius:.5em;padding:.25em .6em;
+    font-weight:800;line-height:1.25;color:var(--txt);overflow-wrap:anywhere;word-break:keep-all;
+    transition:opacity .45s,background .45s,border-color .45s,color .45s}
+  .mopts.ox .mopt{min-width:2.3em;text-align:center;font-size:1.4em;font-weight:900;padding:.05em .5em}
+  .mopts.ox .mopt[data-v=O]{color:var(--accent);border-color:var(--accent)}
+  .mopts.ox .mopt[data-v=X]{color:var(--urgent);border-color:var(--urgent)}
+  .mopts.mc .mopt b{color:var(--accent);margin-right:.3em}
+  .mopts.rev .mopt{opacity:.28}
+  .mopts.rev .mopt.ok{opacity:1;background:var(--green);border-color:var(--green);color:#fff}
+  .mopts.rev .mopt.ok b{color:#fff}
+  .mopts.rev .mopt.ok::after{content:' ✓';font-weight:900}
   .mbar{flex:0 0 auto;height:.42rem;background:var(--line);border-radius:99px;overflow:hidden}
   .mbar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
 
@@ -749,6 +783,7 @@
           </div>
           <div class="mcard" id="mCard" onclick="memoTap()">
             <div class="mq" id="mQ"></div>
+            <div class="mopts" id="mOpts"></div>
             <div class="mline" id="mLine"></div>
             <div class="ma" id="mA"></div>
           </div>
@@ -910,6 +945,12 @@
 
   <div id="offline">⚠️ 연결 끊김 — 마지막 정보 표시중</div>
 
+<!-- 🖼️ 사진 공지를 크게 보는 화면 — 아무 데나 누르면 닫힘 -->
+<div id="photoBox" onclick="closePhoto()">
+  <img id="photoBoxImg" alt="">
+  <div class="pbcap" id="photoBoxCap"></div>
+  <div class="pbx">화면을 누르면 닫혀요</div>
+</div>
 <script>
 /* 학교마다 서버가 다릅니다 — school.js 에서 ?s= 로 고른 학교의 것을 씁니다 */
 const SUPABASE_URL  = SCHOOL.supabaseUrl;
@@ -1270,7 +1311,8 @@ async function loadNotices(){
     .order('pinned',{ascending:false}).order('created_at',{ascending:false});
   if(error){ markOffline(true); return; }
   markOffline(false);
-  const list = data || [];
+  // 학생이 올린 반 공지, 반을 지정한 사진 공지는 그 반 보드에만 — 복도(중앙) 보드에는 우리 반 소식이 섞이지 않게
+  const list = (data || []).filter(n => CLASS_MODE || (!n.by_student && !(n.photo_url && n.class_no != null)));
 
   // 긴급공지 → 상단 배너
   const urgent = list.filter(n => n.category==='긴급').filter(forThisBoard);
@@ -1387,11 +1429,42 @@ function noticeItemHtml(n){
   return `<div class="nitem"><div class="ntext">
     <div class="nhead"><span class="cat cat-${n.category}">${icon} ${esc(catLabel)} · ${gradeTxt}</span>
       ${n.dept?`<span class="ndept">${esc(n.dept)}</span>`:''}
-      <span class="nmeta">${n.author_name?esc(n.author_name)+' 선생님':''} ${fmtDate(n.created_at)}</span></div>
+      <span class="nmeta">${n.author_name?esc(n.author_name)+(n.by_student?'':' 선생님'):''} ${fmtDate(n.created_at)}</span></div>
     <div class="ntitle">${esc(n.title)}</div>
     ${n.body?`<div class="nbody">${esc(n.body)}</div>`:''}
     </div>${qr}</div>`;
 }
+/* 🖼️ 사진 공지 — 사진 + 제목·내용. 사진을 누르면 전체 화면으로 크게 열립니다 */
+function photoItemHtml(n){
+  const catLabel = n.category==='교과' ? (n.subject||'교과') : n.category;
+  const gradeTxt = n.grade ? `${n.grade}학년${n.class_no?' '+n.class_no+'반':''}` : '전교';
+  return `<div class="nitem pitem" data-src="${esc(n.photo_url)}" data-cap="${esc(n.title)}">
+    <div class="pimg"><img src="${esc(n.photo_url)}" alt="${esc(n.title)}" onerror="this.closest('.pitem').classList.add('broken')"></div>
+    <div class="ntext">
+      <div class="nhead"><span class="cat cat-${n.category}">🖼️ ${esc(catLabel)} · ${gradeTxt}</span>
+        ${n.dept?`<span class="ndept">${esc(n.dept)}</span>`:''}
+        <span class="nmeta">${n.author_name?esc(n.author_name)+(n.by_student?'':' 선생님'):''} ${fmtDate(n.created_at)}</span></div>
+      <div class="ntitle">${esc(n.title)}</div>
+      ${n.body?`<div class="nbody">${esc(n.body)}</div>`:''}
+      <div class="phint">🔍 사진을 누르면 크게 볼 수 있어요</div>
+    </div></div>`;
+}
+let photoTimer = null;
+function openPhoto(src, cap){
+  $('photoBoxImg').src = src; $('photoBoxCap').textContent = cap || '';
+  $('photoBox').classList.add('show');
+  clearTimeout(photoTimer); photoTimer = setTimeout(closePhoto, 120000);     // 잊고 가셔도 2분 뒤에는 닫힘
+}
+function closePhoto(){
+  $('photoBox').classList.remove('show'); clearTimeout(photoTimer);
+  $('photoBoxImg').removeAttribute('src');
+}
+$('noticeStage').addEventListener('click', e => {
+  const p = e.target.closest('.pitem');
+  if(p && p.dataset.src) openPhoto(p.dataset.src, p.dataset.cap);
+});
+document.addEventListener('keydown', e => { if(e.key==='Escape') closePhoto(); });
+
 function lostItemHtml(it){
   const ph = it.photo_url ? `<img class="nqr" src="${esc(it.photo_url)}" alt="분실물">` : '';
   return `<div class="nitem"><div class="ntext">
@@ -1413,16 +1486,18 @@ function fitNoticeItems(){
 
 function rebuildStage(){
   const stage = $('noticeStage'); const dots = $('dots');
-  const items = [...noticeCards.map(noticeItemHtml), ...lostItems.map(lostItemHtml)];
+  // 사진이 있는 공지는 글 공지처럼 여러 건을 묶지 않고, 사진 한 장씩 따로 슬라이드로 보여 준다
+  const photoPages = noticeCards.filter(n => n.photo_url).map(photoItemHtml);
+  const items = [...noticeCards.filter(n => !n.photo_url).map(noticeItemHtml), ...lostItems.map(lostItemHtml)];
   stage.innerHTML=''; dots.innerHTML=''; slides=[]; slideIdx=0;
-  if(!items.length){
+  if(!items.length && !photoPages.length){
     stage.innerHTML = '<div class="empty">등록된 공지가 없습니다 🌤️</div>';
     if(slideTimer) clearInterval(slideTimer); return;
   }
   // 화면 높이에 맞춰 묶되, 실제로 넘치면 한 줄씩 줄여 다시 배치한다
-  let size = perPage(items.length);
+  let size = perPage(Math.max(items.length, 1));
   let pages = [];
-  for(let attempt=0; attempt<4; attempt++){
+  for(let attempt=0; items.length && attempt<4; attempt++){
     stage.innerHTML=''; dots.innerHTML=''; slides=[];
     pages=[];
     for(let i=0;i<items.length;i+=size) pages.push(items.slice(i,i+size));
@@ -1440,14 +1515,24 @@ function rebuildStage(){
     if(!over || size <= 2) break;
     size = Math.max(2, size - 2);        // 한 줄(2칸) 줄여서 재배치
   }
+  // 사진 슬라이드는 글 슬라이드 뒤에 한 장씩 (글 공지가 없으면 사진이 첫 장)
+  photoPages.forEach(html=>{
+    const el=document.createElement('div');
+    const first = slides.length===0;
+    el.className='slide photo'+(first?' active':'');
+    el.innerHTML=html;
+    stage.appendChild(el); slides.push(el);
+    const dot=document.createElement('i'); if(first) dot.className='on'; dots.appendChild(dot);
+  });
+  const totalPages = pages.length + photoPages.length;
   // 여러 페이지면 '전체 N건 · 1/3' 안내를 함께 표시
   const dotsEl=$('dots');
-  dotsEl.style.display = pages.length>1 ? 'flex' : 'none';
+  dotsEl.style.display = totalPages>1 ? 'flex' : 'none';
   let cnt=$('pageCount');
-  if(pages.length>1){
+  if(totalPages>1){
     if(!cnt){ cnt=document.createElement('span'); cnt.id='pageCount'; cnt.className='pagecnt'; dotsEl.appendChild(cnt); }
     else dotsEl.appendChild(cnt);
-    cnt.textContent = `전체 ${items.length}건 · 1/${pages.length}`;
+    cnt.textContent = `전체 ${items.length + photoPages.length}건 · 1/${totalPages}`;
   } else if(cnt) cnt.remove();
   fitNoticeItems();
   if(slideTimer) clearInterval(slideTimer);
@@ -1495,15 +1580,16 @@ function buildMemo(){
   memoDecks.forEach(d=>{
     const cards = Array.isArray(d.cards) ? d.cards : [];
     cards.forEach((c,i)=>{
-      const q = String(c?.q ?? '').trim(); if(!q) return;
-      MEMO.push({ q, a:String(c?.a ?? '').trim(), deck:d, n:i+1, of:cards.length, key:`${d.id}:${i}` });
+      const k = MemoCards.normalize(c); if(!k) return;       // { t:'sa'|'ox'|'mc', q, a, c }
+      MEMO.push({ ...k, deck:d, n:i+1, of:cards.length, key:`${d.id}:${i}` });
     });
   });
   document.body.classList.toggle('hasmemo', MEMO.length > 0);
   $('ntMemo').innerHTML = '🧠 암기' + (MEMO.length ? ` <b>${MEMO.length}</b>` : '');
   // 보던 카드가 그대로 있으면 이어서, 없어졌으면 처음부터
   const k = cur ? MEMO.findIndex(m => m.key===cur.key) : -1;
-  const same = k >= 0 && MEMO[k].q===cur.q && MEMO[k].a===cur.a;
+  const same = k >= 0 && MEMO[k].q===cur.q && MEMO[k].a===cur.a && MEMO[k].t===cur.t
+               && JSON.stringify(MEMO[k].c)===JSON.stringify(cur.c);
   memoIdx = k >= 0 ? k : 0;
   applyNoticeMode(!same);
 }
@@ -1525,9 +1611,12 @@ function applyNoticeMode(restart){
     if(was) rebuildStage();          // 가려져 있던 동안엔 칸 크기를 잴 수 없어 다시 배치
   }
 }
-function memoDuration(m){              // 6~16초, 글자가 많을수록 길게
-  return Math.min(16, Math.max(6, 5 + (m.q.length + m.a.length) * 0.12)) * 1000;
+function memoDuration(m){              // 단답 6~16초, 보기를 읽고 골라야 하는 OX·4지선다는 8~20초 (글자가 많을수록 길게)
+  const len = m.q.length + m.a.length + (m.c ? m.c.join('').length : 0);
+  return (m.t==='sa' ? Math.min(16, Math.max(6, 5 + len*0.12))
+                     : Math.min(20, Math.max(8, 7 + len*0.12))) * 1000;
 }
+function memoRevealAt(m){ return m.t==='sa' ? 0.45 : 0.6; }   // 보기가 있으면 생각할 시간을 더 줌
 function stopMemo(){
   clearTimeout(memoTimer); clearTimeout(memoRevealTimer);
   memoTimer = memoRevealTimer = null;
@@ -1543,12 +1632,29 @@ function showMemo(i){
   $('mWho').textContent = (d.author_name ? d.author_name + (d.by_student ? '' : ' 선생님') + ' · ' : '') + tgt;   // 학생 카드는 「학생 ○○○」
   $('mPos').textContent = `${memoIdx+1} / ${MEMO.length}`;
   $('mQ').textContent = m.q;
-  $('mA').textContent = m.a;
-  $('mA').style.display = $('mLine').style.display = m.a ? '' : 'none';
-  $('mA').classList.toggle('hide', !!m.a);
+  renderMemoOpts(m);
+  const typed = m.t !== 'sa';                         // OX·4지선다: 정답은 보기 칸이 초록으로 알려 주므로 답 글줄은 숨김
+  $('mA').textContent = typed ? '' : m.a;
+  $('mA').style.display = $('mLine').style.display = (m.a && !typed) ? '' : 'none';
+  $('mA').classList.toggle('hide', !!m.a);            // 숨김 표시는 그대로 둠 — 카드를 누르면 답이 나오는 흐름(memoTap)이 이 표시로 판단
   fitMemo();
   memoDur = memoDuration(m);
-  memoRun(memoDur, m.a ? memoDur * 0.45 : -1);
+  memoRun(memoDur, m.a ? memoDur * memoRevealAt(m) : -1);
+}
+/* OX · 4지선다: 문제 아래에 보기 — 답이 나오면(memoReveal) 정답만 초록으로 남습니다 */
+function renderMemoOpts(m){
+  const box = $('mOpts');
+  if(m.t==='ox'){
+    box.className = 'mopts ox';
+    box.innerHTML = ['O','X'].map(v=>`<span class="mopt${v===m.a?' ok':''}" data-v="${v}">${v}</span>`).join('');
+  } else if(m.t==='mc'){
+    box.className = 'mopts mc';
+    box.style.gridTemplateColumns = `repeat(${Math.max(...m.c.map(t=>t.length)) > 12 ? 2 : 4},minmax(0,1fr))`;
+    box.innerHTML = m.c.map((t,i)=>`<span class="mopt${String(i+1)===m.a?' ok':''}"><b>${MemoCards.CIRC[i]}</b>${esc(t)}</span>`).join('');
+  } else {
+    box.className = 'mopts'; box.innerHTML = '';
+  }
+  if(m.t!=='mc') box.style.gridTemplateColumns = '';
 }
 function memoRun(left, revealIn){
   memoLeft = left; memoRevealLeft = revealIn; memoStartAt = Date.now();
@@ -1564,6 +1670,7 @@ function memoRun(left, revealIn){
 }
 function memoReveal(){
   $('mA').classList.remove('hide');
+  $('mOpts').classList.add('rev');
   memoRevealLeft = -1;
 }
 /* 카드를 누르면: 답이 아직이면 답, 이미 보이면 다음 장 */
@@ -1596,12 +1703,14 @@ function memoTogglePause(){
 }
 /* 칸에 맞게 글자 크기 — 짧은 단어는 크게, 긴 문장은 작게 */
 function fitMemo(){
-  const card = $('mCard'), q = $('mQ'), a = $('mA');
+  const card = $('mCard'), q = $('mQ'), a = $('mA'), o = $('mOpts');
   if(!card || !card.clientHeight) return;
-  let qs = 6.2, as = 4.0;
-  const set = () => { q.style.fontSize = qs+'rem'; a.style.fontSize = as+'rem'; };
+  const typed = !!o.innerHTML;                       // OX·4지선다는 문제 + 보기가 한 칸에 들어가야 해서 더 작게 시작
+  let qs = typed ? 3.4 : 6.2, as = 4.0;
+  const set = () => { q.style.fontSize = qs+'rem'; a.style.fontSize = as+'rem';
+                      if(typed) o.style.fontSize = Math.max(0.75, qs*0.58)+'rem'; };
   set();
-  for(let k=0; k<40 && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2) && qs > 1.2; k++){
+  for(let k=0; k<40 && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2) && qs > (typed ? 0.8 : 1.2); k++){
     qs -= 0.2; as = Math.max(1.1, as - 0.14); set();
   }
 }
@@ -2463,7 +2572,15 @@ function renderDemo(){
   ].map(x=>{ const dd=new Date(ymdPlus(x.d)+'T00:00');
     return `<div class="dday t-${x.ty}"><span class="ic">${x.ic}</span><span class="lab">${x.t}<b>${dd.getMonth()+1}/${dd.getDate()}(${DOW[dd.getDay()]})</b></span><span class="cnt">D-${x.d}</span></div>`;}).join('');
   // 공지 (교과/학년/일반 + QR) + 분실물 — 함께 순환
+  // 사진 공지 예시 (그림은 이 파일 안의 간단한 SVG)
+  const demoLetter = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fffaf0"/>'
+    + '<rect x="24" y="24" width="552" height="752" rx="28" fill="none" stroke="#7bc47f" stroke-width="10"/>'
+    + '<text x="300" y="150" font-size="56" text-anchor="middle" fill="#2f7d4a" font-family="sans-serif" font-weight="700">우리 반에게</text>'
+    + '<text x="300" y="260" font-size="34" text-anchor="middle" fill="#5b4a2e" font-family="sans-serif">시험 기간에도</text>'
+    + '<text x="300" y="320" font-size="34" text-anchor="middle" fill="#5b4a2e" font-family="sans-serif">너희를 응원하고 있어</text></svg>');
   noticeCards = [
+    {category:'일반',grade:2,class_no:3,title:'💌 선생님의 응원 편지',body:'기말고사 준비하는 우리 반에게 보내는 편지예요.',photo_url:demoLetter,author_name:'조승재',created_at:new Date().toISOString()},
     {category:'일반',grade:null,title:'독서골든벨 참가 신청',body:'아래 QR로 신청서를 작성하세요. (마감 금요일)',link:'https://example.com/form',author_name:'도서관',created_at:new Date().toISOString()},
     {category:'학년',grade:1,title:'1학년 현장체험학습 동의서 제출',body:'금요일까지 담임 선생님께 제출해 주세요.',author_name:'박철수',created_at:new Date().toISOString()},
     {category:'교과',subject:'과학',grade:2,title:'실험복과 교과서를 챙겨 오세요',body:'오늘은 과학실에서 실험합니다.',author_name:'조승재',created_at:new Date().toISOString()},
@@ -2481,7 +2598,11 @@ function renderDemo(){
     {id:2,subject:'과학',title:'원소 기호',grade:2,author_name:'조승재',
      cards:[{q:'Na',a:'나트륨'},{q:'Cl',a:'염소'},{q:'Ca',a:'칼슘'}]},
     {id:3,subject:'국어',title:'오늘의 고사성어',grade:null,author_name:'박철수',
-     cards:[{q:'각골난망 (刻骨難忘)',a:'남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음'}]}
+     cards:[{q:'각골난망 (刻骨難忘)',a:'남에게 입은 은혜가 뼈에 새길 만큼 커서 잊히지 않음'}]},
+    {id:4,subject:'과학',title:'물질의 상태 OX',grade:2,author_name:'조승재',
+     cards:[{t:'ox',q:'물은 100℃에서 끓는다.',a:'O'},{t:'ox',q:'얼음이 녹을 때는 온도가 계속 올라간다.',a:'X'}]},
+    {id:5,subject:'과학',title:'원소 기호 4지선다',grade:2,author_name:'조승재',
+     cards:[{t:'mc',q:'다음 중 원소 기호가 Na인 것은?',c:['칼륨','나트륨','칼슘','염소'],a:'2'}]}
   ];
   buildMemo();
   // 청소당번 (교실 모드일 때만 보임)
