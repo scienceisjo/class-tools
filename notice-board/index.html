@@ -185,7 +185,7 @@
   .slide.photo .ntitle{font-size:1.8rem}
   .slide.photo .nbody{font-size:1.2rem;-webkit-line-clamp:3}
   .pitem .phint{margin-top:.35rem;font-size:1rem;font-weight:700;color:var(--accent)}
-  #photoBox{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;
+  #photoBox{position:fixed;inset:0;z-index:250;display:none;   /* 반 고르기·고정 안내(200)보다도 위 — 켜자마자 사진이 먼저 */flex-direction:column;align-items:center;justify-content:center;
     gap:.8rem;padding:1.2rem;background:rgba(10,16,30,.94);cursor:zoom-out}
   #photoBox.show{display:flex}
   #photoBox img{width:96vw;height:calc(100vh - 6.5rem);object-fit:contain}      /* 작은 사진도 화면에 맞게 키워서 */
@@ -946,10 +946,10 @@
   <div id="offline">⚠️ 연결 끊김 — 마지막 정보 표시중</div>
 
 <!-- 🖼️ 사진 공지를 크게 보는 화면 — 아무 데나 누르면 닫힘 -->
-<div id="photoBox" onclick="closePhoto()">
+<div id="photoBox" onclick="photoBoxTap()">
   <img id="photoBoxImg" alt="">
   <div class="pbcap" id="photoBoxCap"></div>
-  <div class="pbx">화면을 누르면 닫혀요</div>
+  <div class="pbx" id="photoBoxHint">화면을 누르면 닫혀요</div>
 </div>
 <script>
 /* 학교마다 서버가 다릅니다 — school.js 에서 ?s= 로 고른 학교의 것을 씁니다 */
@@ -1327,6 +1327,7 @@ async function loadNotices(){
   noticeCards = list.filter(n => n.category!=='긴급').filter(forThisBoard);
   rebuildStage();
   renderNextBar();       // 교과 공지가 ⏭ 다음 시간 띠에도 나옵니다
+  autoShowPhotos();      // 사진 공지가 있으면 페이지를 켠 직후 한 번 크게 띄움
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1449,15 +1450,37 @@ function photoItemHtml(n){
       <div class="phint">🔍 사진을 누르면 크게 볼 수 있어요</div>
     </div></div>`;
 }
-let photoTimer = null;
-function openPhoto(src, cap){
-  $('photoBoxImg').src = src; $('photoBoxCap').textContent = cap || '';
+let photoTimer = null, photoQueue = [], photoQi = 0, photoAutoDone = false;
+function openPhoto(src, cap){ openPhotoList([{ src, cap }]); }          // 슬라이드의 사진을 눌렀을 때 : 그 사진 하나만
+function openPhotoList(list){
+  photoQueue = list.filter(p => p && p.src);
+  if(photoQueue.length) showPhotoAt(0);
+}
+function showPhotoAt(i){
+  const p = photoQueue[i], n = photoQueue.length, img = $('photoBoxImg');
+  photoQi = i;
+  $('photoBoxCap').textContent = (p.cap || '') + (n > 1 ? `  (${i+1}/${n})` : '');
+  $('photoBoxHint').textContent = i < n-1 ? '화면을 누르면 다음 사진이 나와요' : '화면을 누르면 닫혀요';
+  img.style.visibility = 'hidden';                  // 사진이 다 불러와진 뒤에 보여 줌 (빈 틀이 먼저 깜빡이지 않게)
+  img.onload  = () => { img.style.visibility = ''; };
+  img.onerror = () => photoBoxTap();                // 못 불러오는 사진은 건너뛰고, 마지막이면 닫음
+  img.src = p.src;
   $('photoBox').classList.add('show');
   clearTimeout(photoTimer); photoTimer = setTimeout(closePhoto, 120000);     // 잊고 가셔도 2분 뒤에는 닫힘
 }
+function photoBoxTap(){ if(photoQi < photoQueue.length-1) showPhotoAt(photoQi+1); else closePhoto(); }
 function closePhoto(){
+  const img = $('photoBoxImg');
   $('photoBox').classList.remove('show'); clearTimeout(photoTimer);
-  $('photoBoxImg').removeAttribute('src');
+  img.onload = img.onerror = null; img.removeAttribute('src'); img.style.visibility = '';
+  photoQueue = []; photoQi = 0;
+}
+/* 페이지를 켜면 사진 공지를 바로 크게 띄웁니다 — 켠 뒤 한 번만.
+   공지를 다시 불러와도(실시간 갱신) 또 뜨지 않고, 이 보드에 보이는 사진 공지만 나옵니다 */
+function autoShowPhotos(){
+  if(photoAutoDone) return;
+  photoAutoDone = true;
+  openPhotoList(noticeCards.filter(n => n.photo_url).map(n => ({ src:n.photo_url, cap:n.title })));
 }
 $('noticeStage').addEventListener('click', e => {
   const p = e.target.closest('.pitem');
