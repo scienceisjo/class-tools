@@ -866,7 +866,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
       <section data-p="data">
         <h3>Backup &amp; Share</h3>
         <p class="lead">설정은 이 브라우저에 저장됩니다. 다른 선생님께 파일로 건네주면 그대로 쓰실 수 있어요
-          (음원 파일은 저작권 때문에 포함되지 않습니다). 파일은 <b style="color:#4fe3ff">위에서 고른 비서 하나</b>의 설정입니다.</p>
+          (음원 파일은 저작권 때문에 포함되지 않습니다. 웹캠 손동작은 받는 선생님이 직접 켭니다). 파일은 <b style="color:#4fe3ff">위에서 고른 비서 하나</b>의 설정입니다.</p>
         <div class="rowb">
           <button class="btn" id="expCfg">설정 내려받기 (.json)</button>
         </div>
@@ -885,7 +885,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
   </div>
 </div>
 
-<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-11-29</span></footer>
+<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-12-09</span></footer>
 
 <script>
 /* ============================================================
@@ -2676,7 +2676,7 @@ $('#bgmClear').onclick=async ()=>{
 
 /* 설정 내려받기 · 불러오기 · 초기화 */
 $('#expCfg').onclick=()=>{
-  const out=Object.assign({},CFG); delete out.roster;                    // 아이들 명단은 파일로 내보내지 않는다
+  const out=Object.assign({},CFG); delete out.roster; delete out.gesture; // 아이들 명단과 웹캠 손동작 켬은 파일로 내보내지 않는다
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='jarvis-설정.json'; document.body.appendChild(a); a.click();
@@ -2688,7 +2688,7 @@ $('#impCfg').onchange=e=>{
   const r=new FileReader();
   r.onload=()=>{ try{
       const o=JSON.parse(r.result);
-      CFG=Object.assign({},DEF,o); saveCfg(); syncGestures();
+      CFG=Object.assign({},DEF,o,{gesture:CFG.gesture===true}); saveCfg(); syncGestures();   // 웹캠은 파일 값이 아니라 이 컴퓨터에서 켠 대로 둔다
       fillCfg(); fillLines(); applyIdentity(); bgmLoad(); toast('불러왔습니다');
     }catch(err){ toast('파일을 읽지 못했습니다'); } };
   r.readAsText(f);
