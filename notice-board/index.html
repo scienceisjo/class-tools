@@ -151,7 +151,7 @@
   .slide{position:absolute;inset:0;opacity:0;transition:opacity .6s;overflow:hidden;
     display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:.55rem;
     align-content:stretch;pointer-events:none}
-  .slide.one{grid-template-columns:1fr}          /* 1건뿐이면 가로 전체 */
+  .slide.one,.slide.c1{grid-template-columns:1fr}   /* 1건뿐이거나 칸이 좁으면 한 열 */
   .slide.active{opacity:1}
   .nitem{min-height:0;display:flex;align-items:center;gap:.8rem;overflow:hidden;
     background:var(--panel2);border-radius:.7rem;padding:.5rem .9rem}
@@ -167,10 +167,20 @@
   .nitem .nqr{flex:0 0 auto;width:4.4rem;height:4.4rem;object-fit:contain;background:#fff;
     border:1.5px solid var(--line);border-radius:.5rem;padding:.2rem}
   .nitem .cat{font-size:1rem;padding:.15rem .7rem}
+  .nitem .nhead .cat{margin-bottom:0;white-space:nowrap;flex:0 0 auto}   /* 한 줄짜리 머리줄에 .slide .cat 의 아래 여백(.9rem)이 붙어 칸 높이를 낭비하던 것 · 분류표는 꺾이지 않게 */
+  .nitem .nhead .ndept{flex:0 0 auto}
+  .nitem .nhead .nmeta{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .slide.one .ntitle{font-size:1.8rem}   /* 1건이면 크게 */
   .slide.one .nbody{font-size:1.3rem;-webkit-line-clamp:3}
   .slide.two .nbody{-webkit-line-clamp:2}  /* 2건이면 본문 2줄 */
-  /* 칸이 좁을 땐 본문 숨기고 제목만 (JS 가 자동 판단) */
+  /* 칸이 모자라면 (JS 가 실제로 넘치는지 보고 판단)
+     1단계 tight   : 여백·글자를 줄여서 내용까지 다 보이게
+     2단계 compact : 그래도 넘치면 내용을 숨기고 제목만 */
+  .slide.tight .nitem,.slide.compact .nitem{padding:.3rem .8rem}
+  .slide.tight .nitem .nhead,.slide.compact .nitem .nhead{margin-bottom:0}
+  .slide.tight .nitem .cat{font-size:.9rem;padding:.05rem .6rem}
+  .slide.tight .nitem .ntitle{font-size:1.2rem}
+  .slide.tight .nitem .nbody{font-size:.95rem}
   .slide.compact .nbody{display:none}
   .slide.compact .ntitle{font-size:1.25rem}
   .slide.compact .nitem{padding:.35rem .8rem}
@@ -240,6 +250,37 @@
   body.ttbig #weekBox tr.today td.pn{background:var(--accent);color:#fff}
   body.ttbig #weekBox tr.today td.now{background:var(--accent);color:#fff;box-shadow:inset 0 0 0 2px #fff}
   body.ttbig #weekBox tr.today td.now.chg{color:#ffe4e6}
+
+  /* ═══ 🧩 화면 구성 — 카드 켜기·끄기 ═══════════════════════════
+     위쪽 [🧩 화면] 을 누르면 띠가 열리고, 카드마다 ON/OFF 를 고릅니다.
+     하나라도 끄면(body.custom) 켜 둔 카드만 화면을 나눠 씁니다 — 2개면 반반, 1개면 전체.
+     카드 순서·칸 모양·글자 확대는 JS(applyLayout)가 정합니다. */
+  body.off-meal #meal,body.off-assess #assess,body.off-notice #noticeCard,
+  body.off-sched #schedCard,body.off-tt #ttCard,body.off-clean #cleanCard{display:none !important}
+  body.custom main{grid-template-columns:repeat(var(--lc,2),minmax(0,1fr));grid-template-rows:repeat(var(--lr,1),minmax(0,1fr))}
+  body.custom #bottomRow{display:contents}                 /* 일정·시간표·당번 카드를 바깥 그리드의 칸으로 풀어 줌 */
+  body.custom #meal,body.custom #assess,body.custom #noticeCard,
+  body.custom #schedCard,body.custom #ttCard,body.custom #cleanCard{grid-column:auto;grid-row:auto}
+  body.custom #tgl-big{display:none}                       /* 이미 칸을 나눠 쓰므로 「⛶ 크게」는 필요 없음 */
+  body.custom #ttcBox{display:flex;flex-direction:column}  /* 시간표 줄을 카드 높이에 맞춰 고르게 늘림 */
+  body.custom #ttcBox .listrow{flex:1 1 0;min-height:0;align-items:center;font-size:1.5rem}
+  .layoutbtn{border:none;font-family:inherit;font-weight:800;cursor:pointer;background:#eef2f7;color:var(--sub);
+    border-radius:99px;padding:.35rem .95rem;font-size:1.05rem;margin-left:.2rem}
+  .layoutbtn.on,body.custom .layoutbtn{background:var(--accent);color:#fff}
+  #layoutBar{flex:0 0 auto;display:none;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.45rem 1.8rem;
+    background:var(--panel2);border-bottom:1px solid var(--line)}
+  body.layoutopen #layoutBar{display:flex}
+  body.moodmode #layoutBar,body.videomode #layoutBar{display:none !important}
+  #layoutBar .lbl{font-size:1.1rem;font-weight:800;color:var(--sub);margin-right:.2rem}
+  #layoutBar .lt{display:inline-flex;align-items:center;gap:.4rem;border:1.5px solid var(--line);background:#fff;color:var(--sub);
+    font-family:inherit;font-weight:800;font-size:1.15rem;padding:.25rem .5rem .25rem .85rem;border-radius:99px;cursor:pointer}
+  #layoutBar .lt b{font-size:.85rem;font-weight:900;padding:.05rem .5rem;border-radius:99px;background:var(--line);color:var(--sub)}
+  #layoutBar .lt.on{border-color:var(--accent);color:var(--txt)}
+  #layoutBar .lt.on b{background:var(--accent);color:#fff}
+  #layoutBar .lt.last{cursor:not-allowed;opacity:.75}
+  #layoutBar .lreset,#layoutBar .lclose{border:none;background:transparent;color:var(--sub);font-family:inherit;font-weight:800;
+    font-size:1.05rem;cursor:pointer;padding:.25rem .6rem}
+  #layoutBar .lreset{margin-left:auto}
   .tgl.big{margin-left:auto;padding:.3rem .8rem}
   .cleanrow{display:flex;align-items:flex-start;gap:.7rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:1.2rem;line-height:1.3}
   .cleanrow:last-child{border-bottom:none}
@@ -716,6 +757,7 @@
         <button id="vtVideo" onclick="showVideos()">🎬 영상</button>
         <button id="vtMood" onclick="showMood()">🌡️ 마음온도</button>
       </span>
+      <button id="layoutBtn" class="layoutbtn" onclick="toggleLayoutBar()" title="화면에 보일 카드를 고릅니다 (켜기·끄기)">🧩 화면</button>
     </div>
     <div class="hright">
       <span class="period" id="periodChip" style="display:none"></span>
@@ -725,6 +767,8 @@
       <div class="clock"><div class="time" id="time">--:--</div><div class="date" id="date">----</div></div>
     </div>
   </header>
+
+  <div id="layoutBar"></div>
 
   <div id="urgentBar"><span class="tag">긴급</span><span style="overflow:hidden;flex:1"><span id="urgentText"></span></span></div>
 
@@ -1408,17 +1452,26 @@ async function loadLost(){
 
 /* 한 화면에 여러 건을 함께 표시하고, 넘치면 페이지 단위로 순환 */
 /* 한 페이지에 몇 건을 넣을지 — 공지가 많아지면 자동으로 더 촘촘하게 */
-function perPage(total){
+function perPage(total, cols){
+  cols = cols || 2;
   const stage = $('noticeStage');
-  let h = stage ? stage.getBoundingClientRect().height : 0;
+  // clientHeight: 🧩 화면 구성으로 글자를 키운(zoom) 칸에서도 칸 안쪽 기준으로 재도록
+  let h = stage ? stage.clientHeight : 0;
   if(!h) return 6;
   const MIN_ROW = 58;                     // 한 줄 최소 높이(px)
   // 여러 페이지가 되면 아래 점 표시가 생기므로 그 자리를 미리 빼둔다
   const roughRows = Math.floor(h / MIN_ROW);
-  if(total > roughRows * 2) h -= 26;
+  if(total > roughRows * cols) h -= 26;
   const rows = Math.max(2, Math.min(5, Math.floor(h / MIN_ROW)));  // 2~5줄
-  const cap  = rows * 2;                                            // 2열이므로 ×2
+  const cap  = rows * cols;                                         // 열 수만큼 ×
   return (total <= cap) ? Math.max(total, 1) : cap;                 // 남으면 페이지 안 나눔
+}
+/* 공지 칸이 좁으면(🧩 화면 구성으로 카드를 나눠 쓸 때) 한 열로 — 두 열로 하면 분류표·제목이 꺾입니다 */
+function stageCols(){
+  const stage = $('noticeStage');
+  if(!stage || !stage.clientWidth) return 2;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return stage.clientWidth / rem < 50 ? 1 : 2;
 }
 function noticeItemHtml(n){
   const catLabel = n.category==='교과' ? (n.subject||'교과') : n.category;
@@ -1499,11 +1552,14 @@ function lostItemHtml(it){
 /* 칸이 좁으면 본문을 숨겨 제목만이라도 깔끔히 보이게 (화면 높이에 따라 자동) */
 function fitNoticeItems(){
   // rAF 는 화면이 안 보이는 상태에서 안 돌 수 있어 즉시 측정한다
-  // 높이를 추측하지 말고 '실제로 넘치는지' 보고 판단
+  // 높이를 추측하지 말고 '실제로 넘치는지' 보고 판단 — 줄여 보고(tight) 그래도 넘칠 때만 내용을 숨김(compact)
   slides.forEach(sl=>{
-    sl.classList.remove('compact');
-    const over = [...sl.querySelectorAll('.nitem')].some(it => it.scrollHeight > it.clientHeight + 2);
-    if(over) sl.classList.add('compact');
+    sl.classList.remove('tight','compact');
+    const over = () => [...sl.querySelectorAll('.nitem')].some(it => it.scrollHeight > it.clientHeight + 2);
+    if(over()){
+      sl.classList.add('tight');
+      if(over()) sl.classList.add('compact');
+    }
   });
 }
 
@@ -1518,7 +1574,8 @@ function rebuildStage(){
     if(slideTimer) clearInterval(slideTimer); return;
   }
   // 화면 높이에 맞춰 묶되, 실제로 넘치면 한 줄씩 줄여 다시 배치한다
-  let size = perPage(Math.max(items.length, 1));
+  const cols = stageCols();
+  let size = perPage(Math.max(items.length, 1), cols);
   let pages = [];
   for(let attempt=0; items.length && attempt<4; attempt++){
     stage.innerHTML=''; dots.innerHTML=''; slides=[];
@@ -1526,7 +1583,7 @@ function rebuildStage(){
     for(let i=0;i<items.length;i+=size) pages.push(items.slice(i,i+size));
     pages.forEach((pg,i)=>{
       const el=document.createElement('div');
-      el.className='slide'+(i===0?' active':'')+(pg.length===1?' one':pg.length===2?' two':'');
+      el.className='slide'+(i===0?' active':'')+(cols===1?' c1':'')+(pg.length===1?' one':pg.length===2?' two':'');
       el.innerHTML=pg.join('');
       stage.appendChild(el); slides.push(el);
       const dot=document.createElement('i'); if(i===0)dot.className='on'; dots.appendChild(dot);
@@ -1536,7 +1593,7 @@ function rebuildStage(){
     const over = slides.some(sl=>[...sl.querySelectorAll('.nitem')]
                     .some(it=>it.scrollHeight > it.clientHeight + 2));
     if(!over || size <= 2) break;
-    size = Math.max(2, size - 2);        // 한 줄(2칸) 줄여서 재배치
+    size = Math.max(2, size - cols);     // 한 줄 줄여서 재배치 (2열이면 2칸, 1열이면 1칸)
   }
   // 사진 슬라이드는 글 슬라이드 뒤에 한 장씩 (글 공지가 없으면 사진이 첫 장)
   photoPages.forEach(html=>{
@@ -2279,7 +2336,7 @@ let ttBigPref = false;
 try{ ttBigPref = localStorage.getItem(LS_TTBIG)==='1'; }catch(e){}
 
 function applyTTBig(){
-  const big = ttBigPref || ttMode==='week';
+  const big = !document.body.classList.contains('custom') && (ttBigPref || ttMode==='week');   // 🧩 화면 구성으로 칸을 나눠 쓰는 중에는 크게 보기를 쉼
   const was = document.body.classList.contains('ttbig');
   document.body.classList.toggle('ttbig', big);
   const b=$('tgl-big');
@@ -2683,9 +2740,83 @@ function renderDemo(){
     moodDays.push({ day:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, n:20, avg_level:[3.4,3.1,3.8,3.6,2.9,3.5][i-1], low:2 }); }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   🧩 화면 구성 — 카드 켜기·끄기
+   ───────────────────────────────────────────────────────────────
+   위쪽 [🧩 화면] 을 누르면 띠가 열리고 카드마다 ON/OFF 를 고릅니다.
+   하나라도 끄면 켜 둔 카드만 화면을 나눠 씁니다 (1개 전체 · 2개 반반 · 3개 큰 카드 1+작은 카드 2 …).
+   앞에 있는 카드일수록 더 크게 자리를 받고, 카드가 적을수록 글자도 키웁니다.
+   고른 값은 이 기기·이 화면(반)에만 기억됩니다. 모두 끄는 것은 막고 「모두 켜기」로 처음 모양으로 돌아갑니다.
+   ═══════════════════════════════════════════════════════════════ */
+const LAYOUT_CARDS = [                 // 자리 우선순위 순서
+  { id:'notice', icon:'📢', name:'공지',   el:'noticeCard' },
+  { id:'tt',     icon:'📖', name:'시간표', el:'ttCard' },
+  { id:'sched',  icon:'📅', name:'일정',   el:'schedCard' },
+  { id:'meal',   icon:'🍚', name:'급식',   el:'meal' },
+  { id:'assess', icon:'📋', name:'평가',   el:'assess' },
+  { id:'clean',  icon:'🧹', name:'당번',   el:'cleanCard', classOnly:true }      // 교실 화면에만 있는 카드
+];
+const LS_LAYOUT = SCHOOL.key('hnr_layout_' + (CLASS_MODE || 'all'));
+const LAYOUT_GRID = { 1:[1,1], 2:[2,1], 3:[2,2], 4:[2,2], 5:[3,2], 6:[3,2] };      // 켜 둔 카드 수 → [가로 칸, 세로 칸]
+const LAYOUT_ZOOM = { 1:1.35, 2:1.25, 3:1.1 };                                      // 카드가 적을수록 글자 확대
+let layoutOff = new Set();
+try{ layoutOff = new Set(JSON.parse(localStorage.getItem(LS_LAYOUT) || '[]')); }catch(e){}
+
+function layoutAvail(){ return LAYOUT_CARDS.filter(c => !c.classOnly || CLASS_MODE); }
+function saveLayout(){ try{ localStorage.setItem(LS_LAYOUT, JSON.stringify([...layoutOff])); }catch(e){} }
+function relayoutAll(){          // 칸 크기가 바뀌었으니 공지·시간표·암기 카드를 다시 맞춤 (화면이 가려져도 돌도록 timeout)
+  setTimeout(()=>{ rebuildStage(); fitNoticeItems(); if(typeof fitWeekTable==='function') fitWeekTable(); fitMemo(); }, 60);
+}
+function applyLayout(refit){
+  const body = document.body, main = document.querySelector('main'), avail = layoutAvail();
+  layoutOff = new Set([...layoutOff].filter(id => avail.some(c => c.id === id)));  // 이 화면에 없는 카드는 빼고
+  if(layoutOff.size >= avail.length) layoutOff.clear();                              // 전부 꺼진 상태는 만들지 않음
+  LAYOUT_CARDS.forEach(c => body.classList.toggle('off-' + c.id, layoutOff.has(c.id)));
+  const visible = avail.filter(c => !layoutOff.has(c.id));
+  const custom = visible.length < avail.length;
+  body.classList.toggle('custom', custom);
+  LAYOUT_CARDS.forEach(c => { const e = $(c.el); e.style.order = ''; e.style.gridRow = ''; e.style.gridColumn = ''; });
+  main.style.removeProperty('--lc'); main.style.removeProperty('--lr'); main.style.zoom = '';
+  if(custom){
+    const n = visible.length, [cols, rows] = LAYOUT_GRID[n] || [3, 2];
+    main.style.setProperty('--lc', cols); main.style.setProperty('--lr', rows);
+    visible.forEach((c, i) => { $(c.el).style.order = i; });
+    if(n === 3 || n === 5) $(visible[0].el).style.gridRow = 'span 2';                // 첫 카드는 세로로 길게
+    if(LAYOUT_ZOOM[n]) main.style.zoom = LAYOUT_ZOOM[n];
+  }
+  renderLayoutBar();
+  applyTTBig();                                                                       // 칸을 나눠 쓰는 동안에는 「시간표 크게」를 쉼
+  if(refit) relayoutAll();
+}
+function renderLayoutBar(){
+  const bar = $('layoutBar'); if(!bar) return;
+  const avail = layoutAvail(), onCount = avail.length - layoutOff.size;
+  bar.innerHTML = '<span class="lbl">🧩 화면 구성 — 보고 싶은 것만 켜세요</span>'
+    + avail.map(c => { const on = !layoutOff.has(c.id), last = on && onCount <= 1;
+        return `<button class="lt ${on ? 'on' : 'off'}${last ? ' last' : ''}" onclick="toggleCard('${c.id}')"
+          title="${last ? '하나는 켜 두어야 해요' : c.name + (on ? ' 끄기' : ' 켜기')}">${c.icon} ${c.name} <b>${on ? 'ON' : 'OFF'}</b></button>`; }).join('')
+    + '<button class="lreset" onclick="resetLayout()">모두 켜기</button><button class="lclose" onclick="toggleLayoutBar(false)">▲ 접기</button>';
+  $('layoutBtn').classList.toggle('on', document.body.classList.contains('layoutopen'));
+}
+function toggleCard(id){
+  if(layoutOff.has(id)) layoutOff.delete(id);
+  else{
+    if(layoutAvail().length - layoutOff.size <= 1) return;                            // 마지막 하나는 끌 수 없음
+    layoutOff.add(id);
+  }
+  saveLayout(); applyLayout(true);
+}
+function resetLayout(){ layoutOff.clear(); saveLayout(); applyLayout(true); }
+function toggleLayoutBar(force){
+  const open = force === undefined ? !document.body.classList.contains('layoutopen') : !!force;
+  document.body.classList.toggle('layoutopen', open);
+  $('layoutBtn').classList.toggle('on', open);
+  relayoutAll();                                                                      // 띠가 생기고 사라지면 아래 칸 높이가 달라짐
+}
+
 /* ── 부팅 + 주기적 새로고침 ── */
 async function boot(){
-  applyClassMode(); updatePeriod(); buildGoClass(); runSetup(); applyTTBig();
+  applyClassMode(); updatePeriod(); buildGoClass(); runSetup(); applyTTBig(); applyLayout(false);
   if(DEMO){ renderDemo(); return; } // 데모: 정적 샘플만 (네트워크/실시간 없음)
   await loadConfig();
   await Promise.all([loadNotices(), loadLost(), loadSchedules(), loadSchoolSched(), loadTTC(), loadLocations(), loadTimetableNEIS(), loadWeekTT(), loadDdays(), loadAssessments(), loadCalls(), loadCleaning(), loadRoles(), loadVideos(), loadMemo(), loadBirthdays(), loadLiveTimetable(), loadMeal(), loadWeather(), loadAir()]);
