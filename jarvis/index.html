@@ -758,7 +758,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
         <label class="sw"><input type="checkbox" data-cfg="gesture" aria-describedby="gestureHint gestureState"> 웹캠 손동작 켜기</label>
         <div class="hint" id="gestureHint">부팅이 끝나면 교사 콘솔을 닫고 카메라 가까이에서 한 손을 보여 주세요.
           주먹을 1초 쥐면 자비스가 종료됩니다. 손바닥을 0.6초 펴면 음악을 켜거나 끄고,
-          엄지를 위나 아래로 0.6초 들면 전체 음량이 15%p씩 바뀝니다. 다음 동작은 2초 뒤에 해 주세요.
+          엄지를 위나 아래로 0.6초 들면 전체 음량이 15%p씩 바뀝니다. 다음 동작은 2초 뒤에 해 주세요. 화면 왼쪽 아래 CAM 줄에 카메라가 읽은 손동작이 나옵니다. 옆 막대가 다 차면 반응합니다.
           영상은 이 브라우저에서만 읽습니다. 화면에 띄우거나 저장하거나 보내지 않습니다.</div>
         <div class="hint" id="gestureState" role="status" data-state="off">웹캠 꺼짐</div>
 
@@ -885,7 +885,7 @@ body.ornoff .orn,body.ornoff .ruler,body.ornoff .hex{display:none}
   </div>
 </div>
 
-<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-12-09</span></footer>
+<footer id="app-credit" style="box-sizing:border-box;margin:0;padding:10px 12px;text-align:center;font-size:11px;line-height:1.6;color:rgba(127,182,205,.35);font-family:system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif;">제작 · 토니 스타크와 같은 기술력을 가진 선생님<br><span style="font-size:10px;opacity:.85;">최종 업데이트: 2026-12-10</span></footer>
 
 <script>
 /* ============================================================
@@ -1325,6 +1325,17 @@ resize(); draw();
    4. HUD 텍스트
    ============================================================ */
 const hex=n=>Array.from({length:n},()=>Math.floor(Math.random()*16).toString(16).toUpperCase()).join('');
+/* 손동작을 켠 때만 왼쪽 아래에 한 줄 — 카메라가 지금 무엇을 보는지와 유지 시간을 채운 정도 */
+const GEST_HUD={Closed_Fist:'fist',Open_Palm:'palm',Thumb_Up:'up',Thumb_Down:'down'};
+function gestureHud(){
+  if(CFG.gesture!==true) return '';
+  const st=$('#gestureState').dataset.state;
+  let v=st==='active'?'live':st==='starting'?'load':st==='error'?'err':'off', bar='';
+  const k=st==='active'&&gestureController&&gestureController.peek();   // active 가 된 뒤에만 gestureController 를 읽는다
+  if(k&&k.pose){ v=GEST_HUD[k.pose]; bar='<span class="bar"><i style="width:'+Math.round(k.progress*100)+'%"></i></span>'; }
+  else if(k&&k.hand) v=k.far?'far':'hand';
+  return '<br><span class="k">cam</span> <span class="v">'+v+'</span>'+bar;
+}
 function hudTick(){
   const d=new Date(), p=n=>String(n).padStart(2,'0');
   $('#hudR').innerHTML='<span class="v">'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+'</span><br>'
@@ -1335,7 +1346,7 @@ function hudTick(){
     +'<span class="bar"><i style="width:'+lvl+'%"></i></span><br>'
     +'<span class="k">gain</span> <span class="v">'+String(lvl).padStart(3,'0')+'</span> db<br>'
     +'<span class="k">stt</span> <span class="v">'+(recWanted?(speaking?'hold':'listen'):'idle')+'</span><br>'
-    +'<span class="k">bgm</span> <span class="v">'+(bgmPlaying?'&#9654; theme':'—')+'</span>';
+    +'<span class="k">bgm</span> <span class="v">'+(bgmPlaying?'&#9654; theme':'—')+'</span>'+gestureHud();
   $('#hudL').innerHTML='<span class="v">J.A.R.V.I.S. mk-VII</span><br>'
     +'<span class="k">core</span> <span class="v">'+(phase==='online'?'nominal':'standby')+'</span><br>'
     +'<span class="k">link</span> <span class="v">'+(navigator.onLine?'secure':'lost')+'</span><br>'
