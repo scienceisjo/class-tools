@@ -18,7 +18,7 @@
     haenuri: {
       name: '해누리중학교', short: '해누리중',
       supabaseUrl: 'https://hmzklbrksfdhzsgwzfyg.supabase.co',
-      supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtemtsYnJrc2ZkaHpzZ3d6ZnlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MTY4NDcsImV4cCI6MjA5NTA5Mjg0N30.LuTEeJyu-mtkNzUTNaA8IigmdtWPWXS2ucVgXDeevPA',
+      supabaseKey: 'sb_publishable_OFVhbjVPbJiMWXVz2nKQuw_m6RmVVZE',
       logo: 'logo.png',
       shortUrl: 'joo.is/해누리중공지',
       contact: '조승재 (과학정보부)',

@@ -30,7 +30,7 @@ SELECT cron.schedule(
   $job$
   SELECT net.http_post(
     url     := 'https://hmzklbrksfdhzsgwzfyg.supabase.co/functions/v1/sync-timetable',
-    headers := '{"Content-Type":"application/json","Authorization":"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtemtsYnJrc2ZkaHpzZ3d6ZnlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MTY4NDcsImV4cCI6MjA5NTA5Mjg0N30.LuTEeJyu-mtkNzUTNaA8IigmdtWPWXS2ucVgXDeevPA"}'::jsonb,
+    headers := '{"Content-Type":"application/json","apikey":"sb_publishable_OFVhbjVPbJiMWXVz2nKQuw_m6RmVVZE"}'::jsonb,
     body    := '{}'::jsonb
   );
   $job$
@@ -40,7 +40,7 @@ SELECT cron.schedule(
 -- 3) 예약을 기다리지 않고 지금 한 번 실행 (동작 확인용)
 SELECT net.http_post(
   url     := 'https://hmzklbrksfdhzsgwzfyg.supabase.co/functions/v1/sync-timetable',
-  headers := '{"Content-Type":"application/json","Authorization":"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtemtsYnJrc2ZkaHpzZ3d6ZnlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MTY4NDcsImV4cCI6MjA5NTA5Mjg0N30.LuTEeJyu-mtkNzUTNaA8IigmdtWPWXS2ucVgXDeevPA"}'::jsonb,
+  headers := '{"Content-Type":"application/json","apikey":"sb_publishable_OFVhbjVPbJiMWXVz2nKQuw_m6RmVVZE"}'::jsonb,
   body    := '{}'::jsonb
 );
 
