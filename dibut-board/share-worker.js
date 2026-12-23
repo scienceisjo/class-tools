@@ -146,7 +146,7 @@ async function tick() {
     const now = Date.now();
     const res = await fetch(cfg.url + '/rest/v1/rpc/dbb_tick', {
       method: 'POST', signal: AbortSignal.timeout(7000),
-      headers: { 'content-type': 'application/json', apikey: cfg.key, authorization: 'Bearer ' + cfg.key },
+      headers: { 'content-type': 'application/json', apikey: cfg.key },
       body: JSON.stringify({
         p_token: token, p_share: share, p_via: p2p ? 'p2p' : 'db', p_ext: ext, p_frame: frame,
         p_events: sending.length ? sending.map(e => ({ kind: e.kind, detail: e.detail, eid: e.eid, ago: Math.round((now - e.t) / 1000) })) : null,

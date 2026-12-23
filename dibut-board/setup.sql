@@ -1,17 +1,23 @@
 -- 해누리중 디벗 공유보드 · 설치 SQL
--- 넣는 곳: Supabase 프로젝트 ihaenuriaquestion (주소 hmzklbrksfdhzsgwzfyg, 전자칠판 알리미와 같은 곳) → SQL Editor
--- 새 표 6개(dbb_*)와 함수만 만들고, 이미 있는 표는 바꾸지 않는다. 두 번 실행해도 된다.
--- 표는 모두 잠겨 있고, 학생은 입장 토큰으로, 선생님은 승인된 알리미 계정으로 함수만 부른다.
+-- 넣는 곳: 공유보드 전용 Supabase 프로젝트 (주소 hkivwnzccvgvrzfwsvlz) → SQL Editor
+-- 순서: ① Authentication → Users 에서 선생님 계정을 하나 만들고 ② 이 SQL 을 실행한다. 두 번 실행해도 된다.
+-- 선생님을 더 넣을 때: Users 에서 계정을 만든 뒤 select public.dbb_teacher_add('이메일');
+-- 표는 모두 잠겨 있고, 학생은 입장 토큰으로, 선생님은 등록된 계정으로 함수만 부른다.
 
 begin;
 
 -- 다른 프로젝트에서 실행하면 아무것도 만들지 않고 여기서 멈춘다
 do $$
 begin
-  if to_regclass('public.notice_admins') is null then
-    raise exception '프로젝트가 다릅니다. 왼쪽 위 프로젝트 이름을 ihaenuriaquestion 으로 바꾼 뒤 다시 실행해 주세요.';
+  if to_regclass('public.notice_admins') is not null or to_regclass('public.asi_rooms') is not null then
+    raise exception '다른 앱이 쓰는 프로젝트입니다. 공유보드 전용 프로젝트(주소에 hkivwnzccvgvrzfwsvlz)에서 실행해 주세요.';
   end if;
 end $$;
+
+create table if not exists public.dbb_teachers (
+  auth_id  uuid primary key references auth.users(id) on delete cascade,
+  added_at timestamptz not null default now()
+);
 
 create table if not exists public.dbb_rooms (
   id            uuid primary key default gen_random_uuid(),
@@ -87,13 +93,14 @@ create table if not exists public.dbb_shots (
 );
 create index if not exists dbb_shots_room on public.dbb_shots (room_id, id);
 
+alter table public.dbb_teachers enable row level security;
 alter table public.dbb_rooms    enable row level security;
 alter table public.dbb_students enable row level security;
 alter table public.dbb_frames   enable row level security;
 alter table public.dbb_signals  enable row level security;
 alter table public.dbb_events   enable row level security;
 alter table public.dbb_shots    enable row level security;
-revoke all on public.dbb_rooms, public.dbb_students, public.dbb_frames,
+revoke all on public.dbb_teachers, public.dbb_rooms, public.dbb_students, public.dbb_frames,
               public.dbb_signals, public.dbb_events, public.dbb_shots
   from public, anon, authenticated;
 
@@ -104,12 +111,22 @@ language sql immutable set search_path = '' as $$
   select encode(sha256(convert_to(coalesce(p, ''), 'UTF8')), 'hex')
 $$;
 
--- 승인된 알리미 계정인지
+-- 등록된 선생님 계정인지. 가입만 한 계정은 선생님이 아니다
 create or replace function public.dbb_is_teacher() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.notice_admins a
-                  where a.auth_id = auth.uid() and a.approved is true)
+  select exists (select 1 from public.dbb_teachers a where a.auth_id = auth.uid())
 $$;
+
+-- 선생님 등록. SQL Editor 에서만 부를 수 있다
+create or replace function public.dbb_teacher_add(p_email text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  select u.id into v_id from auth.users u where lower(u.email) = lower(trim(p_email));
+  if v_id is null then return '그 이메일로 만든 계정이 없습니다. Authentication → Users 에서 먼저 만들어 주세요.'; end if;
+  insert into public.dbb_teachers (auth_id) values (v_id) on conflict do nothing;
+  return '선생님으로 등록했습니다.';
+end $$;
 
 -- 내가 만든 방인지. 아니면 오류
 create or replace function public.dbb_own(p_room uuid) returns void
@@ -409,6 +426,7 @@ begin
 end $$;
 
 -- ───────── 권한 ─────────
+grant usage on schema public to anon, authenticated;
 do $$
 declare f record;
 begin
@@ -418,12 +436,30 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('dbb_room_info', 'dbb_join', 'dbb_tick') then
       execute format('grant execute on function %s to anon, authenticated', f.sig);
-    elsif f.proname not in ('dbb_hash', 'dbb_own', 'dbb_is_teacher') then
+    elsif f.proname not in ('dbb_hash', 'dbb_own', 'dbb_is_teacher', 'dbb_teacher_add') then
       execute format('grant execute on function %s to authenticated', f.sig);
     end if;
   end loop;
 end $$;
 
+-- 처음 설치할 때 계정이 딱 하나면 그 계정을 선생님으로 등록한다
+insert into public.dbb_teachers (auth_id)
+select u.id from auth.users u
+ where u.email_confirmed_at is not null
+   and not exists (select 1 from public.dbb_teachers)
+   and (select count(*) from auth.users) = 1;
+
 commit;
 
 notify pgrst, 'reload schema';
+
+-- 설치 결과. 「선생님」이 1명 이상이면 바로 로그인할 수 있다
+select
+  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname like 'dbb\_%' and c.relkind = 'r' and c.relrowsecurity) as "잠긴 표",
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname like 'dbb\_%') as "함수",
+  (select count(*) from public.dbb_teachers) as "선생님",
+  case when exists (select 1 from public.dbb_teachers) then '설치 끝'
+       when not exists (select 1 from auth.users) then 'Authentication → Users 에서 선생님 계정을 만든 뒤 이 SQL 을 한 번 더 실행'
+       else '계정이 여러 개이거나 확인 전입니다. select public.dbb_teacher_add(''이메일''); 로 등록' end as "다음 할 일";

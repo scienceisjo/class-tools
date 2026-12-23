@@ -7,7 +7,7 @@ let me = null, worker = null, stream = null, pc = null, dc = null, ended = false
 const show = id => { for (const s of document.querySelectorAll('.pane')) s.hidden = s.id !== id; };
 const rpc = async (fn, args, extra) => {
   const r = await fetch(DBB.url + '/rest/v1/rpc/' + fn, {
-    method: 'POST', headers: { 'content-type': 'application/json', apikey: DBB.key, authorization: 'Bearer ' + DBB.key },
+    method: 'POST', headers: { 'content-type': 'application/json', apikey: DBB.key },
     body: JSON.stringify(args), ...extra,
   });
   if (!r.ok) throw new Error('http ' + r.status);

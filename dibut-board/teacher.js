@@ -46,7 +46,8 @@ $('loginForm').onsubmit = async e => {
     $('pw').value = '';
     await rooms();
   } catch (x) {
-    $('loginErr').textContent = x.code === 'invalid_credentials' || x.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.'
+    $('loginErr').textContent = x.code === 'email_not_confirmed' ? '이메일 확인이 끝나지 않은 계정입니다. 공유보드를 관리하는 선생님께 알려 주세요.'
+      : x.code === 'invalid_credentials' || x.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.'
       : x.status ? '로그인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.' : '인터넷 연결을 확인해 주세요.';
   } finally { $('loginBtn').disabled = false; }
 };
@@ -55,7 +56,7 @@ $('loginForm').onsubmit = async e => {
 let used = 0, room = null;
 async function rooms() {
   const r = await api('dbb_rooms_mine');
-  if (!r.ok) { signOut(); $('loginErr').textContent = '승인된 알리미 선생님 계정이 아닙니다. 알리미 관리 담당 선생님께 승인을 부탁해 주세요.'; return; }
+  if (!r.ok) { signOut(); $('loginErr').textContent = '공유보드에 등록된 선생님 계정이 아닙니다. 공유보드를 관리하는 선생님께 등록을 부탁해 주세요.'; return; }
   history.replaceState(null, '', location.pathname);
   view('v-rooms');
   $('roomRows').replaceChildren(...(r.rooms.length ? r.rooms.map(x => {
@@ -449,7 +450,7 @@ async function qrView(code) {
   $('qTitle').textContent = '수행평가 입장'; document.title = '입장 QR, 디벗 공유보드';
   view('v-qr');
   try {
-    const r = await (await fetch(DBB.url + '/rest/v1/rpc/dbb_room_info', { method: 'POST', headers: { 'content-type': 'application/json', apikey: DBB.key, authorization: 'Bearer ' + DBB.key }, body: JSON.stringify({ p_code: code }) })).json();
+    const r = await (await fetch(DBB.url + '/rest/v1/rpc/dbb_room_info', { method: 'POST', headers: { 'content-type': 'application/json', apikey: DBB.key }, body: JSON.stringify({ p_code: code }) })).json();
     if (r.ok) { $('qTitle').textContent = r.title; $('qClass').textContent = r.class_label; }
   } catch { /* 제목이 없어도 입장은 된다 */ }
 }
