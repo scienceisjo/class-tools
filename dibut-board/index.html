@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>해누리중 디벗 공유보드</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="stu">
+<header class="top">
+  <img src="logo.png" alt="" width="40" height="40">
+  <b>해누리중 디벗 공유보드</b>
+  <span id="who"></span>
+</header>
+
+<main>
+  <!-- 입장 -->
+  <form id="s-join" class="pane" hidden>
+    <h1 id="roomTitle">수행평가 입장</h1>
+    <p id="roomClass" class="sub"></p>
+    <label>입장 코드 <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="숫자 6자리"></label>
+    <div class="two">
+      <label>학번 <input id="no" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="예: 20301"></label>
+      <label>이름 <input id="name" maxlength="20" autocomplete="off"></label>
+    </div>
+    <p id="joinErr" class="err" role="alert"></p>
+    <button class="go" id="joinBtn">입장</button>
+  </form>
+
+  <!-- 공유 켜기 -->
+  <section id="s-ready" class="pane" hidden>
+    <h1 id="readyTitle">화면 공유 켜기</h1>
+    <p id="readyErr" class="err" role="alert"></p>
+    <div class="pick" aria-hidden="true">
+      <svg viewBox="0 0 360 170" width="360" height="170">
+        <rect x="1" y="1" width="358" height="168" rx="6" fill="#fff" stroke="#b9c2dc"/>
+        <g font-size="13" fill="#6b7593" text-anchor="middle"><text x="62" y="28">탭</text><text x="170" y="28">창</text></g>
+        <text x="288" y="28" font-size="13" font-weight="700" fill="#26397f" text-anchor="middle">전체 화면</text>
+        <path d="M1 40h358" stroke="#d9dfee"/><path d="M240 40h96" stroke="#26397f" stroke-width="3"/>
+        <rect x="110" y="56" width="140" height="70" rx="3" fill="#eef1fa" stroke="#26397f" stroke-width="3"/>
+        <text x="180" y="96" font-size="13" fill="#26397f" text-anchor="middle">① 화면 그림 클릭</text>
+        <rect x="286" y="138" width="60" height="22" rx="4" fill="#26397f"/><text x="316" y="154" font-size="13" fill="#fff" text-anchor="middle">② 공유</text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li>아래 버튼 클릭</li>
+      <li>맨 오른쪽 <b>전체 화면</b> 선택 → 화면 그림 클릭 → <b>공유</b> 클릭</li>
+      <li>이 창은 닫지 말고 그대로 두기</li>
+    </ol>
+    <button class="go" id="shareBtn" type="button">화면 공유 켜기</button>
+    <p class="fine">공유 중에는 이 기기의 화면 전체가 선생님께 보임. 메신저, 개인 창은 미리 닫기.<br>공유를 켜고 끈 시각, 화면이 크게 바뀐 시각 기록. 기록은 30일 뒤 삭제.</p>
+  </section>
+
+  <!-- 공유 중 -->
+  <section id="s-on" class="pane" hidden>
+    <h1>화면 공유 중</h1>
+    <p id="onState" class="live"></p>
+    <a class="go" id="openLink" target="_blank" rel="noopener" hidden>수행평가 열기</a>
+    <ol class="steps">
+      <li>이 창은 닫지 말고 그대로 두기</li>
+      <li>새로고침이나 「공유 중지」 클릭 시 바로 선생님 화면에 표시</li>
+      <li>수행평가 제출 후 선생님 안내가 있을 때까지 공유 유지</li>
+    </ol>
+  </section>
+
+  <!-- 끝 -->
+  <section id="s-end" class="pane" hidden>
+    <h1 id="endTitle">수행평가 종료</h1>
+    <p id="endMsg">화면 공유 꺼짐. 이 창을 닫아도 됨.</p>
+  </section>
+
+  <section id="s-no" class="pane" hidden>
+    <h1>이 브라우저에서는 화면 공유 불가</h1>
+    <p>디벗의 <b>크롬</b> 또는 <b>엣지</b>로 다시 접속. 휴대폰, 태블릿은 사용 불가.</p>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="student.js"></script>
+</body>
+</html>
