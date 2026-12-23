@@ -1,9 +1,17 @@
 -- 해누리중 디벗 공유보드 · 설치 SQL
--- 넣는 곳: Supabase 프로젝트 hmzklbrksfdhzsgwzfyg (전자칠판 알리미와 같은 곳) → SQL Editor
+-- 넣는 곳: Supabase 프로젝트 ihaenuriaquestion (주소 hmzklbrksfdhzsgwzfyg, 전자칠판 알리미와 같은 곳) → SQL Editor
 -- 새 표 6개(dbb_*)와 함수만 만들고, 이미 있는 표는 바꾸지 않는다. 두 번 실행해도 된다.
 -- 표는 모두 잠겨 있고, 학생은 입장 토큰으로, 선생님은 승인된 알리미 계정으로 함수만 부른다.
 
 begin;
+
+-- 다른 프로젝트에서 실행하면 아무것도 만들지 않고 여기서 멈춘다
+do $$
+begin
+  if to_regclass('public.notice_admins') is null then
+    raise exception '프로젝트가 다릅니다. 왼쪽 위 프로젝트 이름을 ihaenuriaquestion 으로 바꾼 뒤 다시 실행해 주세요.';
+  end if;
+end $$;
 
 create table if not exists public.dbb_rooms (
   id            uuid primary key default gen_random_uuid(),
